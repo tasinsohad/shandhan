@@ -1,0 +1,278 @@
+# ============================================================================
+# AI Job Scout — Configuration
+# ============================================================================
+# Edit this file to control how the scraper behaves.
+# All paths are relative to the project root (where this config.yaml lives)
+# unless they start with "/" or "C:\\".
+# ============================================================================
+
+# ---------------------------------------------------------------------------
+# SEARCH PROVIDER — where job listings come from
+# ---------------------------------------------------------------------------
+# provider options:
+#   duckduckgo  → free, no API key needed (default)  [may rate-limit]
+#   serpapi     → paid, very reliable, Google results  [needs api_key]
+#   serper      → paid, cheap, Google results  [needs api_key]
+#   bing        → paid, Microsoft results  [needs api_key]
+#   zai         → uses `z-ai` CLI (requires npm install -g z-ai-web-dev-sdk)
+search:
+  provider: duckduckgo
+  api_key: ""                # only used by serpapi / serper / bing
+  num_results: 15             # results per query
+  timeout_seconds: 60
+
+# ---------------------------------------------------------------------------
+# LLM PROVIDER — optional, used to enrich + clean parsed jobs
+# ---------------------------------------------------------------------------
+# When provider = "none", the scraper falls back to pure regex parsing
+# (works offline, no API key needed, but less accurate).
+#
+# provider options:
+#   none        → pure regex parsing (default, fully offline)
+#   openai      → OpenAI API  [needs api_key]
+#   anthropic   → Claude API  [needs api_key]
+#   ollama      → local Ollama (free, runs on your PC)  [no api_key needed]
+#   zai         → uses `z-ai` CLI (requires npm install -g z-ai-web-dev-sdk)
+#   custom      → any OpenAI-compatible endpoint (Groq, Together, OpenRouter,
+#                 LM Studio, vLLM, etc.)  [needs base_url + api_key]
+llm:
+  provider: none
+  api_key: ""
+  base_url: ""               # only for "custom" — e.g. http://localhost:1234/v1
+  model: ""                  # leave blank to use provider default
+  temperature: 0.0
+  max_tokens: 800
+  batch_size: 8              # jobs per LLM call (lower = cheaper, higher = faster)
+
+# ---------------------------------------------------------------------------
+# SEARCH QUERIES — one web search per line
+# ---------------------------------------------------------------------------
+# The scraper runs each of these queries against your search provider.
+# Add/remove/edit freely. Region inference happens automatically per result
+# using the keywords in the `regions` block below.
+queries:
+  # ── USA ────────────────────────────────────────────────────────────────
+  - "vibe coding AI engineer jobs remote USA 2026 LinkedIn Wellfound"
+  - "AI workflow automation engineer jobs USA remote n8n Zapier"
+  - "AI agent builder LangChain LlamaIndex jobs USA remote"
+  - "site:linkedin.com/jobs AI automation engineer remote United States"
+  # ── Canada ──────────────────────────────────────────────────────────────
+  - "AI automation engineer jobs remote Canada LinkedIn 2026"
+  - "LLM application engineer jobs Canada remote mid senior 2026"
+  - "AI automation developer Zapier Make n8n jobs Canada remote"
+  - "site:ca.linkedin.com AI automation engineer vibe coder jobs Canada"
+  # ── EU ─────────────────────────────────────────────────────────────────
+  - "AI agent developer jobs EU remote Wellfound LinkedIn 2026"
+  - "vibe coding AI pair programmer jobs Germany Netherlands France remote"
+  - "prompt engineer vibe coding AI jobs UK Ireland remote mid senior"
+  - "wellfound.com jobs AI agent engineer remote Europe Germany UK"
+  # ── Australia ──────────────────────────────────────────────────────────
+  - "AI automation engineer jobs Australia remote 2026"
+  - "vibe coding LLM engineer jobs Australia remote mid senior"
+  - "AI agent workflow automation jobs Australia remote Wellfound 2026"
+  - "site:au.linkedin.com AI automation engineer remote Australia"
+
+# ---------------------------------------------------------------------------
+# REGIONS — keyword maps for inferring region from a result's text
+# ---------------------------------------------------------------------------
+regions:
+  - name: USA
+    keywords:
+      - United States
+      - USA
+      - U.S.
+      - Los Angeles
+      - San Francisco
+      - New York
+      - NYC
+      - Boston
+      - Austin
+      - Seattle
+      - Chicago
+      - Denver
+      - Remote • US
+      - US-Only
+  - name: Canada
+    keywords:
+      - Canada
+      - Toronto
+      - Vancouver
+      - Montreal
+      - Ottawa
+      - Calgary
+      - Alberta
+      - British Columbia
+      - Ontario
+      - Quebec
+  - name: EU
+    keywords:
+      - European Union
+      - Europe
+      - Germany
+      - Berlin
+      - Munich
+      - Netherlands
+      - Amsterdam
+      - France
+      - Paris
+      - Spain
+      - Madrid
+      - Barcelona
+      - Italy
+      - Rome
+      - Milan
+      - Ireland
+      - Dublin
+      - United Kingdom
+      - UK
+      - London
+      - Sweden
+      - Stockholm
+      - Poland
+      - Warsaw
+      - Portugal
+      - Lisbon
+      - EMEA
+  - name: Australia
+    keywords:
+      - Australia
+      - Sydney
+      - Melbourne
+      - Brisbane
+      - Perth
+      - Adelaide
+      - Canberra
+      - APAC
+      - AUS
+
+# Also auto-detect from LinkedIn country subdomains
+linkedin_country_domains:
+  ca.linkedin.com: Canada
+  au.linkedin.com: Australia
+  uk.linkedin.com: EU
+  ie.linkedin.com: EU
+  de.linkedin.com: EU
+  fr.linkedin.com: EU
+  nl.linkedin.com: EU
+  be.linkedin.com: EU
+  es.linkedin.com: EU
+  it.linkedin.com: EU
+  pt.linkedin.com: EU
+  se.linkedin.com: EU
+  pl.linkedin.com: EU
+
+# ---------------------------------------------------------------------------
+# TECH-STACK DETECTION (regex patterns)
+# ---------------------------------------------------------------------------
+# Each entry: [regex_pattern, label]
+tech_tags:
+  - ["langchain", "LangChain"]
+  - ["llama", "LlamaIndex"]
+  - ["n8n", "n8n"]
+  - ["zapier", "Zapier"]
+  - ["make(\\.com|$|\\s)", "Make.com"]
+  - ["cursor", "Cursor"]
+  - ["copilot", "GitHub Copilot"]
+  - ["openai", "OpenAI"]
+  - ["anthropic|claude", "Anthropic"]
+  - ["\\bllm\\b", "LLM"]
+  - ["agent", "AI Agents"]
+  - ["\\brag\\b", "RAG"]
+  - ["vibe", "Vibe Coding"]
+  - ["automation", "Automation"]
+  - ["python", "Python"]
+  - ["typescript|node", "TypeScript"]
+  - ["react|next", "React/Next"]
+
+# ---------------------------------------------------------------------------
+# CURATED FALLBACK JOBS (added if scraping returns too few results)
+# ---------------------------------------------------------------------------
+# Format: title | company | location | url | snippet
+# Leave empty list [] to disable.
+curated_jobs:
+  - "Senior Software Engineer, AI Agents & Evals | Terrabase | Remote · USA | https://wellfound.com/company/terrabase/jobs | Build agentic AI systems end-to-end. Python, LangChain. Series A. $170k-$220k."
+  - "AI Engineer — Agentic AI Platform | Awear.ai | Remote · USA | https://www.linkedin.com/jobs/view/ai-engineer-agentic-ai-platform-at-awear-ai | Build production AI agents with LangGraph. $140k-$190k. Seed-stage."
+  - "Applied AI Engineer | Human Agency | Remote · USA | https://wellfound.com/jobs/human-agency-applied-ai | Build AI workflows for digital marketing automation. Seed-stage."
+  - "AI & Automation Engineer | Minted | Remote · USA | https://www.linkedin.com/jobs/view/ai-automation-engineer-at-minted-4374865632 | Automate creative workflows using LLMs. Public company. 5 days ago."
+  - "AI Developer / Vibe Coder | LEADR | Remote · USA | https://www.linkedin.com/jobs/view/ai-developer-vibe-coder-at-leadr-4375329438 | Build with Cursor, Claude. 1 week ago. Seed-stage."
+  - "Applied AI Engineer / Vibe Coder | Olivia | Remote · Canada | https://ca.linkedin.com/jobs/view/applied-ai-engineer-vibe-coder-at-olivia-4270922978 | Exceptional Applied AI Engineer. 3 weeks ago. Seed."
+  - "Founding Engineer, AI | PathPilot | Toronto · Remote-friendly | https://wellfound.com/jobs/3257531-founding-engineer-ai | Full Stack, JavaScript, AI platform. 4 weeks ago. Seed-stage."
+  - "AI Innovation Associate (Vibe Coder) | TELUS | Remote · Canada | https://ca.linkedin.com/jobs/view/ai-innovation-associate-vibe-coder-at-telus | Vibe coding for telecom innovation. Public company."
+  - "Junior Vibe Coder | EON Reality | Remote · EU | https://www.linkedin.com/jobs/view/junior-vibe-coder-at-eon-reality-4247316700 | Build VR/AR apps with AI. Public company."
+  - "Vibe Coder | Remote Leverage | Remote · EU | https://www.linkedin.com/jobs/view/vibe-coder-at-remote-leverage-4425949334 | Build with Cursor, Claude. Bootstrapped."
+  - "Vibe Coder | Adaptify | Remote · EU | https://wellfound.com/jobs/adaptify-vibe-coder | Build AI agents for marketing automation. Seed-stage."
+  - "AI Builder | CNTXT AI | Remote · EMEA | https://www.linkedin.com/jobs/view/ai-builder-at-cntxt-ai-4400930865 | Build AI workflows for enterprise. Seed-stage."
+  - "AI Engineer — Germany (Remote) | Hugging Face | Remote · Germany | https://www.linkedin.com/jobs/view/ai-engineer-huggingface-germany | Build open-source LLM tooling. Series D."
+  - "AI Automation Engineer — Netherlands | Weaviate | Remote · Netherlands | https://www.linkedin.com/jobs/view/ai-automation-engineer-weaviate-nl | Build with Weaviate + LangChain. Series B."
+  - "AI Engineer — UK Remote | Synthesia | Remote · UK | https://www.linkedin.com/jobs/view/ai-engineer-synthesia-uk | Build AI video automation. Series C. £90k-£130k."
+  - "AI Agent Engineer — France | Mistral AI | Remote · France | https://www.linkedin.com/jobs/view/ai-agent-engineer-mistral-fr | Build agents on Mistral models. Series C. €110k-€160k."
+  - "AI Agent Developer (Remote) | Jobs Ai | Remote · Australia | https://au.linkedin.com/jobs/view/ai-agent-developer-jobs-ai-australia | Build AI agents for AU enterprise."
+  - "AI Automation Engineer | Canva | Sydney · Remote-flexible | https://au.linkedin.com/jobs/view/ai-automation-engineer-canva-au | Automate design workflows with AI. Series H. A$130k-A$180k."
+  - "Senior AI Automation Engineer | REA Group | Melbourne · Remote-flexible | https://au.linkedin.com/jobs/view/senior-ai-automation-engineer-rea-group | Automate property workflows with AI. Public. A$150k-A$200k."
+  - "AI Workflow Automation Developer | Xero | Remote · Australia | https://au.linkedin.com/jobs/view/ai-workflow-automation-xero | Build accounting automation with LLMs. Public. A$120k-A$170k."
+
+# ---------------------------------------------------------------------------
+# KNOWN FUNDING STAGES (used when no LLM is configured)
+# ---------------------------------------------------------------------------
+funding_lookup:
+  mindrift: "Acquired (Toloka)"
+  toloka: "Series C"
+  botpress: "Series A"
+  arcade: "Seed"
+  terrabase: "Seed"
+  scriptchain: "Series A"
+  awear: "Seed"
+  human agency: "Seed"
+  pathpilot: "Seed"
+  olivia: "Seed"
+  leadr: "Seed"
+  eon reality: "Public"
+  remote leverage: "Bootstrapped"
+  adaptify: "Seed"
+  minted: "Public"
+  city of hope: "Public"
+  telus: "Public"
+  tribe.ai: "Seed"
+  cityzeen: "Seed"
+  futurefit ai: "Series A"
+  cntxt ai: "Seed"
+  hugging face: "Series D"
+  weaviate: "Series B"
+  synthesia: "Series C"
+  mistral ai: "Series C"
+  intercom: "Public-bound"
+  canva: "Series H"
+  rea group: "Public"
+  xero: "Public"
+  atlassian: "Public"
+  safety culture: "Series F"
+  linktree: "Series B"
+  hipages: "Public"
+  cohere: "Series D"
+  voiceflow: "Series A"
+  shopify: "Public"
+  lyrebird: "Seed"
+
+# ---------------------------------------------------------------------------
+# OUTPUT
+# ---------------------------------------------------------------------------
+output:
+  dir: ./download
+  filename_pattern: "ai_vibe_coding_automation_jobs_{date}.xlsx"
+  archive_old_searches: true        # move yesterday's JSONs into data/job_searches/archive/<YYYYMMDD>/
+
+# ---------------------------------------------------------------------------
+# LOGGING
+# ---------------------------------------------------------------------------
+logging:
+  level: INFO                       # DEBUG | INFO | WARNING | ERROR
+  file: ./data/job_scrape.log
+
+# ---------------------------------------------------------------------------
+# SCHEDULE (informational only — actual scheduling is set up via:
+#   - scripts/schedule-cron.sh        (macOS / Linux)
+#   - scripts/schedule-task.ps1      (Windows Task Scheduler)
+# )
+# ---------------------------------------------------------------------------
+schedule:
+  daily_time: "08:00"               # 24h HH:MM in your local timezone

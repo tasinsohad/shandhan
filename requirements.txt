@@ -1,0 +1,26 @@
+# Core dependencies (install with: pip install -r requirements.txt)
+pyyaml>=6.0
+openpyxl>=3.1.0
+
+# Search providers
+duckduckgo-search>=4.0.0
+
+# LLM providers
+openai>=1.10.0
+anthropic>=0.18.0
+
+# GUI (new)
+PySide6>=6.6.0
+
+# Database (new)
+sqlalchemy>=2.0.0
+
+# Scheduler (new)
+apscheduler>=3.10.0
+
+# CLI (new)
+typer>=0.9.0
+rich>=13.0.0
+
+# Utilities (new)
+python-dateutil>=2.8.0
