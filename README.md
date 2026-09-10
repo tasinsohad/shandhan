@@ -1,7 +1,7 @@
 # AI Job Scout — Local Edition
 
-Scrape **vibe coding** and **AI automation** jobs daily from LinkedIn + Wellfound
-across **USA, Canada, EU, Australia**, then build a polished Excel workbook with
+Scrape any jobs daily from LinkedIn + Wellfound
+across **The world**, then build a polished Excel workbook with
 company website, LinkedIn, salary, posted date, tech stack, funding stage, and
 apply link.
 
