@@ -1,0 +1,973 @@
+// Client-side job sources. Most APIs send `Access-Control-Allow-Origin: *`,
+// so the browser calls them directly — no server, no key. bdjobs and the two
+// no-CORS boards (Himalayas, We Work Remotely) are read through a thin,
+// host-allowlisted proxy under /api.
+import {
+  Job, detectTechTags, detectCategory, inferRegion, parseSalary, timeAgo, toTs, detectWorkMode, applyQueryFilter, matchesJobQuery
+} from "./parse";
+
+export type SourceStatus = {
+  name: string;
+  state: "waiting" | "loading" | "done" | "failed";
+  count: number;
+  error?: string;
+};
+
+export const SOURCE_NAMES = [
+  "bdjobs", "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
+  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "LinkedIn", "HN Hiring"
+] as const;
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => {
+      try { return String.fromCharCode(parseInt(h, 16)); } catch { return " "; }
+    })
+    .replace(/&#(\d+);/g, (_, n) => {
+      try { return String.fromCharCode(parseInt(n, 10)); } catch { return " "; }
+    });
+}
+
+function clean(html: string, max = 600): string {
+  return decodeEntities(html || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&amp;|&lt;|&gt;|&quot;|&#39;|&hellip;|\/;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function mergeTags(...groups: string[][]): string[] {
+  const out: string[] = [];
+  for (const g of groups)
+    for (const t of g) {
+      const v = (t || "").trim();
+      if (v && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
+    }
+  return out.slice(0, 8);
+}
+
+function proxied(url: string): string {
+  return `/api/proxy?url=${encodeURIComponent(url)}`;
+}
+
+/* ---------------- Arbeitnow ---------------- */
+type ArbeitnowItem = {
+  slug: string; title: string; company_name: string;
+  location: string; remote?: boolean; url: string;
+  description?: string; created_at?: string; tags?: string[];
+};
+
+async function fetchArbeitnow(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch("https://www.arbeitnow.com/api/job-board-api", { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Arbeitnow: HTTP ${res.status}`);
+  const data = await res.json();
+  const items: ArbeitnowItem[] = data?.data ?? [];
+  const filtered = applyQueryFilter(
+    items,
+    (j) => `${j.title} ${j.company_name} ${j.description ?? ""} ${(j.tags ?? []).join(" ")}`,
+    query
+  );
+  return filtered.slice(0, 80).map((j) => {
+    const text = `${j.title} ${j.company_name} ${j.description ?? ""}`;
+    const loc = j.remote ? `Remote — ${j.location || "Worldwide"}` : j.location || "—";
+    return {
+      id: `arbeitnow-${j.slug}`,
+      title: j.title,
+      company: j.company_name,
+      location: loc,
+      region: inferRegion(`${loc} ${text}`),
+      category: detectCategory(text),
+      tech_tags: mergeTags(j.tags ?? [], detectTechTags(text)),
+      salary: parseSalary(j.description ?? ""),
+      posted: j.created_at ? timeAgo(j.created_at) : "Recent",
+      ts: toTs(j.created_at),
+      workMode: j.remote ? "Remote" : (detectWorkMode(`${loc} ${text}`) || "Onsite"),
+      source: "Arbeitnow",
+      apply_link: j.url,
+      snippet: clean(j.description ?? "")
+    } as Job;
+  });
+}
+
+/* ---------------- Remotive ---------------- */
+type RemotiveItem = {
+  id: number; title: string; company_name: string;
+  candidate_required_location: string; url: string;
+  description?: string; publication_date?: string; tags?: string[];
+};
+
+async function fetchRemotive(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const url = `https://remotive.com/api/remote-jobs?limit=50${query ? `&search=${encodeURIComponent(query)}` : ""}`;
+  const res = await fetch(url, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Remotive: HTTP ${res.status}`);
+  const data = await res.json();
+  const items: RemotiveItem[] = data?.jobs ?? [];
+  return items.map((j) => {
+    const text = `${j.title} ${j.company_name} ${clean(j.description ?? "")}`;
+    return {
+      id: `remotive-${j.id}`,
+      title: j.title,
+      company: j.company_name,
+      location: j.candidate_required_location || "Remote",
+      region: inferRegion(`${j.candidate_required_location} ${text}`),
+      category: detectCategory(text),
+      tech_tags: mergeTags(j.tags ?? [], detectTechTags(text)),
+      salary: parseSalary(text),
+      posted: j.publication_date ? timeAgo(j.publication_date) : "Recent",
+      ts: toTs(j.publication_date),
+      workMode: detectWorkMode(`${j.candidate_required_location} ${text}`) || "Remote",
+      source: "Remotive",
+      apply_link: j.url,
+      snippet: clean(j.description ?? "")
+    } as Job;
+  });
+}
+
+/* ---------------- RemoteOK ---------------- */
+type RemoteOKItem = {
+  slug?: string; id?: string | number; company?: string; position?: string;
+  tags?: string[]; description?: string; location?: string;
+  salary_min?: number | null; salary_max?: number | null;
+  date?: string; url?: string; apply_url?: string;
+};
+
+function remoteokSalary(j: RemoteOKItem): string {
+  if (j.salary_min && j.salary_max) {
+    const f = (n: number) => (n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${n}`);
+    return `${f(j.salary_min)} – ${f(j.salary_max)}`;
+  }
+  return "Not disclosed";
+}
+
+async function fetchRemoteOK(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch("https://remoteok.com/api", { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`RemoteOK: HTTP ${res.status}`);
+  const data: unknown = await res.json();
+  if (!Array.isArray(data)) throw new Error("RemoteOK: unexpected response");
+  const items = (data as RemoteOKItem[]).filter((x) => x && typeof x === "object" && (x.position || x.slug));
+  const filtered = applyQueryFilter(
+    items,
+    (j) => `${j.position ?? ""} ${j.company ?? ""} ${(j.tags ?? []).join(" ")}`,
+    query
+  );
+  return filtered.slice(0, 80).map((j) => {
+    const text = `${j.position ?? ""} ${j.company ?? ""} ${(j.tags ?? []).join(" ")} ${clean(j.description ?? "").slice(0, 200)}`;
+    return {
+      id: `remoteok-${j.id ?? j.slug}`,
+      title: j.position || "Untitled role",
+      company: j.company || "Unknown",
+      location: j.location || "Remote",
+      region: inferRegion(`${j.location ?? ""} Remote ${text}`),
+      category: detectCategory(text),
+      tech_tags: mergeTags(j.tags ?? [], detectTechTags(text)),
+      salary: remoteokSalary(j),
+      posted: j.date ? timeAgo(j.date) : "Recent",
+      ts: toTs(j.date),
+      workMode: detectWorkMode(text) || "Remote",
+      source: "RemoteOK",
+      apply_link: j.apply_url || j.url || `https://remoteok.com/${j.slug ?? ""}`,
+      snippet: clean(j.description ?? "")
+    } as Job;
+  });
+}
+
+/* ---------------- Jobicy ---------------- */
+type JobicyItem = {
+  id: number; url: string; jobTitle: string; companyName: string;
+  companyLogo?: string; jobIndustry?: string[]; jobType?: string[];
+  jobGeo?: string; jobLevel?: string; jobExcerpt?: string;
+  jobDescription?: string; pubDate?: string;
+  salaryMin?: number | null; salaryMax?: number | null; salaryCurrency?: string;
+};
+
+function jobicySalary(j: JobicyItem): string {
+  if (j.salaryMin && j.salaryMax) {
+    const cur = j.salaryCurrency || "USD";
+    const sym = cur === "USD" ? "$" : `${cur} `;
+    const f = (n: number) => (n >= 1000 ? `${sym}${Math.round(n / 1000)}k` : `${sym}${n}`);
+    return `${f(j.salaryMin)} – ${f(j.salaryMax)}`;
+  }
+  return "Not disclosed";
+}
+
+async function fetchJobicyPage(cursor: string | null, signal?: AbortSignal): Promise<{ items: JobicyItem[]; nextCursor: string | null; hasMore: boolean }> {
+  const url = `https://jobicy.com/api/v2/remote-jobs?count=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+  const res = await fetch(url, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Jobicy: HTTP ${res.status}`);
+  const data = await res.json();
+  return { items: data?.jobs ?? [], nextCursor: data?.nextCursor ?? null, hasMore: data?.hasMore === true };
+}
+
+function mapJobicyItem(j: JobicyItem): Job {
+  const text = `${j.jobTitle} ${j.companyName} ${(j.jobIndustry ?? []).join(" ")} ${j.jobExcerpt ?? ""}`;
+  const loc = j.jobGeo && j.jobGeo !== "Remote" ? j.jobGeo : "Remote";
+  return {
+    id: `jobicy-${j.id}`,
+    title: j.jobTitle,
+    company: j.companyName,
+    location: loc,
+    region: inferRegion(`${loc} ${text}`),
+    category: detectCategory(text),
+    tech_tags: mergeTags(j.jobIndustry ?? [], detectTechTags(text)),
+    salary: jobicySalary(j),
+    posted: j.pubDate ? timeAgo(j.pubDate) : "Recent",
+    ts: toTs(j.pubDate),
+    workMode: detectWorkMode(`${loc} ${text} ${(j.jobType ?? []).join(" ")}`) || "Remote",
+    source: "Jobicy",
+    apply_link: j.url,
+    snippet: clean(j.jobExcerpt ?? j.jobDescription ?? "")
+  } as Job;
+}
+
+let jobicyCursor: string | null = null;
+
+async function fetchJobicy(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const page = await fetchJobicyPage(null, signal);
+  jobicyCursor = page.hasMore ? page.nextCursor : null;
+  const filtered = applyQueryFilter(
+    page.items,
+    (j) => `${j.jobTitle} ${j.companyName} ${(j.jobIndustry ?? []).join(" ")} ${j.jobExcerpt ?? ""}`,
+    query
+  );
+  return filtered.slice(0, 80).map(mapJobicyItem);
+}
+
+/* ---------------- The Muse ---------------- */
+type MuseItem = {
+  id: number; name: string; contents?: string; publication_date?: string;
+  company?: { name?: string }; locations?: { name: string }[];
+  categories?: { name: string }[]; levels?: { name: string }[];
+  refs?: { landing_page?: string };
+};
+
+function museLocation(j: MuseItem): string {
+  const names = (j.locations ?? []).map((l) => l.name).filter(Boolean);
+  if (names.length === 0) return "—";
+  if (names.some((n) => /flexible|remote/i.test(n))) return names.find((n) => /remote|flexible/i.test(n))!;
+  return names.slice(0, 2).join(", ");
+}
+
+function mapMuseItem(j: MuseItem): Job {
+  const cats = (j.categories ?? []).map((c) => c.name);
+  const loc = museLocation(j);
+  const body = clean(j.contents ?? "");
+  const text = `${j.name} ${j.company?.name ?? ""} ${cats.join(" ")} ${loc} ${body}`;
+  return {
+    id: `muse-${j.id}`,
+    title: j.name,
+    company: j.company?.name || "Unknown",
+    location: loc,
+    region: inferRegion(`${loc} ${text}`),
+    category: detectCategory(text),
+    tech_tags: mergeTags(detectTechTags(text)),
+    salary: parseSalary(body),
+    posted: j.publication_date ? timeAgo(j.publication_date) : "Recent",
+    ts: toTs(j.publication_date),
+    workMode: detectWorkMode(`${loc} ${body}`) || "Onsite",
+    source: "The Muse",
+    apply_link: j.refs?.landing_page || `https://www.themuse.com/jobs`,
+    snippet: body
+  } as Job;
+}
+
+async function fetchMusePage(page: number, signal?: AbortSignal): Promise<MuseItem[]> {
+  const res = await fetch(`https://www.themuse.com/api/public/jobs?page=${page}&descending=true`, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`The Muse: HTTP ${res.status}`);
+  const data = await res.json();
+  return data?.results ?? [];
+}
+
+async function fetchMuse(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const pages = await Promise.all([1, 2, 3, 4].map((p) => fetchMusePage(p, signal).catch(() => [])));
+  const items = pages.flat();
+  if (items.length === 0) throw new Error("The Muse: no results");
+  const filtered = applyQueryFilter(
+    items,
+    (j) => `${j.name} ${j.company?.name ?? ""} ${(j.categories ?? []).map((c) => c.name).join(" ")} ${museLocation(j)} ${clean(j.contents ?? "", 300)}`,
+    query
+  );
+  return filtered.slice(0, 80).map(mapMuseItem);
+}
+
+/* ---------------- Greenhouse (curated company boards) ---------------- */
+// Each public board sends CORS `*`. We fan out across a curated set and filter
+// client-side; `content=false` keeps each response light.
+const GREENHOUSE: Array<[slug: string, name: string]> = [
+  ["stripe", "Stripe"], ["anthropic", "Anthropic"], ["figma", "Figma"],
+  ["discord", "Discord"], ["robinhood", "Robinhood"], ["dropbox", "Dropbox"],
+  ["airbnb", "Airbnb"], ["gusto", "Gusto"], ["brex", "Brex"], ["twitch", "Twitch"],
+  // onsite-heavy enterprises (global offices)
+  ["pinterest", "Pinterest"], ["lyft", "Lyft"], ["flexport", "Flexport"],
+  ["chime", "Chime"], ["affirm", "Affirm"], ["twilio", "Twilio"],
+  ["gitlab", "GitLab"], ["instacart", "Instacart"], ["asana", "Asana"], ["coinbase", "Coinbase"]
+];
+
+type GHJob = {
+  id: number; title: string; updated_at?: string;
+  absolute_url: string; location?: { name?: string };
+  departments?: { name?: string }[];
+};
+
+async function fetchGHBoard(slug: string, name: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=false`, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Greenhouse ${slug}: HTTP ${res.status}`);
+  const data = await res.json();
+  const jobs: GHJob[] = data?.jobs ?? [];
+  return jobs.map((j) => {
+    const dept = (j.departments ?? []).map((d) => d.name).filter(Boolean).join(" · ");
+    const loc = j.location?.name || "—";
+    const text = `${j.title} ${name} ${dept} ${loc}`;
+    return {
+      id: `gh-${slug}-${j.id}`,
+      title: j.title,
+      company: name,
+      location: loc,
+      region: inferRegion(`${loc} ${text}`),
+      category: detectCategory(text),
+      tech_tags: detectTechTags(text).slice(0, 8),
+      salary: "Not disclosed",
+      posted: j.updated_at ? timeAgo(j.updated_at) : "Recent",
+      ts: toTs(j.updated_at),
+      workMode: detectWorkMode(`${loc} ${j.title}`) || "Onsite",
+      source: "Greenhouse",
+      apply_link: j.absolute_url,
+      snippet: `${dept ? dept + ". " : ""}Open role at ${name}${loc && loc !== "—" ? ` — ${loc}` : ""}. Open the posting for the full description and to apply.`
+    } as Job;
+  });
+}
+
+async function fetchGreenhouse(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const settled = await Promise.allSettled(GREENHOUSE.map(([slug, name]) => fetchGHBoard(slug, name, signal)));
+  if (settled.every((s) => s.status === "rejected")) throw new Error("Greenhouse: all boards failed");
+  const out: Job[] = [];
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, 12); // cap per company
+    out.push(...kept);
+  }
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 90);
+}
+
+/* ---------------- Ashby (startup boards — onsite + remote) ---------------- */
+// Public posting API, CORS `*`. Rich data incl. an explicit workplaceType.
+const ASHBY: Array<[slug: string, name: string]> = [
+  ["openai", "OpenAI"], ["ramp", "Ramp"], ["notion", "Notion"], ["linear", "Linear"],
+  ["perplexity", "Perplexity"], ["cohere", "Cohere"], ["elevenlabs", "ElevenLabs"],
+  ["harvey", "Harvey"], ["sierra", "Sierra"], ["vanta", "Vanta"], ["replit", "Replit"],
+  ["writer", "Writer"], ["benchling", "Benchling"], ["baseten", "Baseten"]
+];
+
+type AshbyJob = {
+  id: string; title: string; department?: string; team?: string;
+  employmentType?: string; location?: string; isRemote?: boolean;
+  workplaceType?: string; publishedAt?: string; isListed?: boolean;
+  jobUrl?: string; applyUrl?: string; descriptionPlain?: string;
+};
+
+function ashbyWorkMode(j: AshbyJob): "Remote" | "Hybrid" | "Onsite" | "" {
+  const w = (j.workplaceType || "").toLowerCase();
+  if (w.includes("remote")) return "Remote";
+  if (w.includes("hybrid")) return "Hybrid";
+  if (w.includes("onsite") || w.includes("on-site") || w.includes("in office")) return "Onsite";
+  if (j.isRemote) return "Remote";
+  return detectWorkMode(`${j.location ?? ""} ${j.title}`) || "Onsite";
+}
+
+async function fetchAshbyBoard(slug: string, name: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${slug}`, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Ashby ${slug}: HTTP ${res.status}`);
+  const data = await res.json();
+  const jobs: AshbyJob[] = (data?.jobs ?? []).filter((j: AshbyJob) => j.isListed !== false);
+  return jobs.map((j) => {
+    const dept = [j.department, j.team].filter(Boolean).join(" · ");
+    const loc = j.location || "—";
+    const body = clean(j.descriptionPlain ?? "");
+    const text = `${j.title} ${name} ${dept} ${loc} ${body}`;
+    return {
+      id: `ashby-${slug}-${j.id}`,
+      title: j.title.trim(),
+      company: name,
+      location: loc,
+      region: inferRegion(`${loc} ${text}`),
+      category: detectCategory(text),
+      tech_tags: detectTechTags(text).slice(0, 8),
+      salary: parseSalary(body),
+      posted: j.publishedAt ? timeAgo(j.publishedAt) : "Recent",
+      ts: toTs(j.publishedAt),
+      workMode: ashbyWorkMode(j),
+      source: "Ashby",
+      apply_link: j.jobUrl || j.applyUrl || `https://jobs.ashbyhq.com/${slug}/${j.id}`,
+      snippet: body || `${dept ? dept + ". " : ""}Open role at ${name}.`
+    } as Job;
+  });
+}
+
+async function fetchAshby(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const settled = await Promise.allSettled(ASHBY.map(([slug, name]) => fetchAshbyBoard(slug, name, signal)));
+  if (settled.every((s) => s.status === "rejected")) throw new Error("Ashby: all boards failed");
+  const out: Job[] = [];
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, 12);
+    out.push(...kept);
+  }
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 110);
+}
+
+/* ---------------- Lever (company boards — onsite + remote) ---------------- */
+// Public postings API, CORS `*`. Includes an explicit workplaceType.
+const LEVER: Array<[slug: string, name: string]> = [
+  ["palantir", "Palantir"], ["gopuff", "Gopuff"], ["spotify", "Spotify"],
+  ["contentsquare", "Contentsquare"], ["swile", "Swile"], ["alloy", "Alloy"]
+];
+
+type LeverJob = {
+  id: string; text: string; createdAt?: number;
+  categories?: { commitment?: string; location?: string; team?: string; department?: string };
+  country?: string; workplaceType?: string;
+  hostedUrl?: string; applyUrl?: string; descriptionPlain?: string;
+};
+
+function leverWorkMode(j: LeverJob): "Remote" | "Hybrid" | "Onsite" | "" {
+  const w = (j.workplaceType || "").toLowerCase();
+  if (w.includes("remote")) return "Remote";
+  if (w.includes("hybrid")) return "Hybrid";
+  if (w.includes("on-site") || w.includes("onsite")) return "Onsite";
+  return detectWorkMode(`${j.categories?.location ?? ""} ${j.text}`) || "Onsite";
+}
+
+async function fetchLeverBoard(slug: string, name: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch(`https://api.lever.co/v0/postings/${slug}?mode=json&limit=200`, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Lever ${slug}: HTTP ${res.status}`);
+  const jobs: LeverJob[] = await res.json();
+  if (!Array.isArray(jobs)) throw new Error(`Lever ${slug}: unexpected response`);
+  return jobs.map((j) => {
+    const loc = j.categories?.location || j.country || "—";
+    const dept = [j.categories?.department, j.categories?.team].filter(Boolean).join(" · ");
+    const body = clean(j.descriptionPlain ?? "");
+    const text = `${j.text} ${name} ${dept} ${loc} ${body}`;
+    return {
+      id: `lever-${slug}-${j.id}`,
+      title: j.text,
+      company: name,
+      location: loc,
+      region: inferRegion(`${loc} ${text}`),
+      category: detectCategory(text),
+      tech_tags: detectTechTags(text).slice(0, 8),
+      salary: parseSalary(body),
+      posted: j.createdAt ? timeAgo(j.createdAt) : "Recent",
+      ts: toTs(j.createdAt),
+      workMode: leverWorkMode(j),
+      source: "Lever",
+      apply_link: j.hostedUrl || j.applyUrl || `https://jobs.lever.co/${slug}/${j.id}`,
+      snippet: body || `${dept ? dept + ". " : ""}Open role at ${name}.`
+    } as Job;
+  });
+}
+
+async function fetchLever(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const settled = await Promise.allSettled(LEVER.map(([slug, name]) => fetchLeverBoard(slug, name, signal)));
+  if (settled.every((s) => s.status === "rejected")) throw new Error("Lever: all boards failed");
+  const out: Job[] = [];
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, 14);
+    out.push(...kept);
+  }
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 90);
+}
+
+/* ---------------- LinkedIn (guest job search, via proxy) ---------------- */
+// Uses LinkedIn's unauthenticated "guest" endpoint, read through the proxy
+// (no CORS). Note: this is against LinkedIn's ToS and is frequently rate-limited
+// or blocked from datacenter IPs — it degrades gracefully to "unavailable".
+async function fetchLinkedIn(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const kw = query.trim();
+  const upstream =
+    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search` +
+    `?keywords=${encodeURIComponent(kw || "")}&location=${encodeURIComponent("Worldwide")}&start=0`;
+  const res = await fetch(proxied(upstream), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`LinkedIn: HTTP ${res.status}`);
+  const html = await res.text();
+  if (!html || !html.includes("base-search-card")) throw new Error("LinkedIn: no results (rate-limited)");
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const cards = Array.from(doc.querySelectorAll(".base-card, .base-search-card"));
+  const txt = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  const mapped: Job[] = [];
+  const seen = new Set<string>();
+  for (const card of cards) {
+    const title = txt(card.querySelector(".base-search-card__title"));
+    const company = txt(card.querySelector(".base-search-card__subtitle"));
+    const location = txt(card.querySelector(".job-search-card__location")) || "—";
+    const linkEl = card.querySelector("a.base-card__full-link, a.base-search-card__title-link, a[href*='/jobs/view/']");
+    let link = linkEl?.getAttribute("href") || "";
+    link = link.split("?")[0];
+    const when = card.querySelector("time")?.getAttribute("datetime") || "";
+    if (!title || !link || seen.has(link)) continue;
+    seen.add(link);
+    const text = `${title} ${company} ${location}`;
+    mapped.push({
+      id: `linkedin-${link}`,
+      title,
+      company: company || "Company on LinkedIn",
+      location,
+      region: inferRegion(`${location} ${text}`),
+      category: detectCategory(text),
+      tech_tags: detectTechTags(text).slice(0, 8),
+      salary: "Not disclosed",
+      posted: when ? timeAgo(when) : "Recent",
+      ts: toTs(when),
+      workMode: detectWorkMode(`${location} ${title}`),
+      source: "LinkedIn",
+      apply_link: link,
+      snippet: `${title}${company ? " at " + company : ""}${location && location !== "—" ? " — " + location : ""}. Open on LinkedIn for the full description and to apply.`
+    });
+  }
+  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company}`, query).slice(0, 60);
+}
+
+/* ---------------- Himalayas (remote, via proxy) ---------------- */
+type HimalayasItem = {
+  title: string; excerpt?: string; companyName?: string; description?: string;
+  minSalary?: number | null; maxSalary?: number | null; currency?: string | null;
+  locationRestrictions?: string[]; categories?: string[];
+  pubDate?: number | string; applicationLink?: string; guid?: string | number;
+};
+
+function himalayasSalary(j: HimalayasItem): string {
+  if (j.minSalary && j.maxSalary) {
+    const cur = j.currency || "USD";
+    const sym = cur === "USD" ? "$" : `${cur} `;
+    const f = (n: number) => (n >= 1000 ? `${sym}${Math.round(n / 1000)}k` : `${sym}${n}`);
+    return `${f(j.minSalary)} – ${f(j.maxSalary)}`;
+  }
+  return "Not disclosed";
+}
+
+function himalayasTs(pub?: number | string): number {
+  if (typeof pub === "number") return pub < 1e12 ? pub * 1000 : pub;
+  return toTs(pub);
+}
+
+function mapHimalayas(j: HimalayasItem): Job {
+  const loc = (j.locationRestrictions ?? []).filter(Boolean).join(", ") || "Remote";
+  const cats = j.categories ?? [];
+  const body = clean(j.description ?? j.excerpt ?? "");
+  const text = `${j.title} ${j.companyName ?? ""} ${cats.join(" ")} ${loc} ${j.excerpt ?? ""}`;
+  const ts = himalayasTs(j.pubDate);
+  return {
+    id: `himalayas-${j.guid ?? j.applicationLink}`,
+    title: j.title,
+    company: j.companyName || "Unknown",
+    location: /remote/i.test(loc) ? loc : `Remote — ${loc}`,
+    region: "Remote",
+    category: detectCategory(text),
+    tech_tags: mergeTags(cats.map((c) => c.replace(/-/g, " ")), detectTechTags(text)),
+    salary: himalayasSalary(j),
+    posted: ts ? timeAgo(new Date(ts).toISOString()) : "Recent",
+    ts,
+    workMode: detectWorkMode(`${loc} ${text}`) || "Remote",
+    source: "Himalayas",
+    apply_link: j.applicationLink || "https://himalayas.app/jobs",
+    snippet: body || clean(j.excerpt ?? "")
+  } as Job;
+}
+
+let himalayasCursor: string | null = null;
+
+async function fetchHimalayasPage(cursor: string | null, signal?: AbortSignal): Promise<{ items: HimalayasItem[]; nextCursor: string | null }> {
+  const url = `https://himalayas.app/jobs/api?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+  const res = await fetch(proxied(url), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Himalayas: HTTP ${res.status}`);
+  const data = await res.json();
+  if (data?.error) throw new Error(`Himalayas: ${data.error}`);
+  return { items: data?.jobs ?? [], nextCursor: data?.nextCursor ?? null };
+}
+
+async function fetchHimalayas(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const { items, nextCursor } = await fetchHimalayasPage(null, signal);
+  himalayasCursor = nextCursor;
+  const filtered = applyQueryFilter(
+    items,
+    (j) => `${j.title} ${j.companyName ?? ""} ${(j.categories ?? []).join(" ")} ${j.excerpt ?? ""}`,
+    query
+  );
+  return filtered.slice(0, 80).map(mapHimalayas);
+}
+
+/* ---------------- We Work Remotely (RSS, via proxy) ---------------- */
+function mapWWR(title: string, link: string, description: string, region: string, ts: number): Job {
+  // WWR titles are usually "Company: Job Title".
+  let company = "Unknown";
+  let role = title;
+  const idx = title.indexOf(":");
+  if (idx > 0 && idx < title.length - 1) {
+    company = title.slice(0, idx).trim();
+    role = title.slice(idx + 1).trim();
+  }
+  const body = clean(description);
+  const loc = region || "Remote";
+  const text = `${role} ${company} ${loc} ${body}`;
+  return {
+    id: `wwr-${link}`,
+    title: role || title,
+    company,
+    location: /remote/i.test(loc) ? loc : `Remote — ${loc}`,
+    region: inferRegion(`${loc} remote ${text}`) === "Other" ? "Remote" : inferRegion(`${loc} remote ${text}`),
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: parseSalary(body),
+    posted: ts ? timeAgo(new Date(ts).toISOString()) : "Recent",
+    ts,
+    workMode: detectWorkMode(`${loc} ${text}`) || "Remote",
+    source: "We Work Remotely",
+    apply_link: link,
+    snippet: body
+  };
+}
+
+async function fetchWWR(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch(proxied("https://weworkremotely.com/remote-jobs.rss"), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`We Work Remotely: HTTP ${res.status}`);
+  const xml = await res.text();
+  const doc = new DOMParser().parseFromString(xml, "text/xml");
+  if (doc.querySelector("parsererror")) throw new Error("We Work Remotely: bad feed");
+  const items = Array.from(doc.querySelectorAll("item"));
+  const get = (el: Element, tag: string) => el.querySelector(tag)?.textContent?.trim() ?? "";
+  const mapped = items.map((el) => {
+    const title = get(el, "title");
+    const link = get(el, "link") || get(el, "guid");
+    const description = get(el, "description");
+    const region = get(el, "region");
+    const pub = get(el, "pubDate");
+    return mapWWR(title, link, description, region, toTs(pub));
+  }).filter((j) => j.apply_link);
+  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- HN Who's Hiring ---------------- */
+type HNComment = {
+  id: number; text?: string | null; author?: string;
+  created_at?: string; children?: HNComment[];
+};
+
+let cachedThreadId: number | null = null;
+
+async function latestHiringThreadId(signal?: AbortSignal): Promise<number> {
+  if (cachedThreadId) return cachedThreadId;
+  const res = await fetch(
+    "https://hn.algolia.com/api/v1/search_by_date?query=Who%20is%20hiring&tags=story",
+    { cache: "no-store", signal }
+  );
+  if (!res.ok) throw new Error(`HN Hiring: HTTP ${res.status}`);
+  const data = await res.json();
+  const hits: Array<{ objectID: string; title?: string }> = data?.hits ?? [];
+  const match = hits.find((h) => /ask hn:?\s*who is hiring/i.test(h.title ?? ""));
+  if (!match) throw new Error("HN Hiring: no monthly thread found");
+  cachedThreadId = parseInt(match.objectID, 10);
+  return cachedThreadId;
+}
+
+function parseHNFirstLine(firstLine: string): { company: string; title: string; location: string } {
+  let loc = "";
+  const paren = firstLine.match(/\(([^)]*(remote|onsite|hybrid|worldwide|usa|europe|uk|canada|australia)[^)]*)\)/i);
+  if (paren) loc = paren[1].trim();
+  else if (/\bremote\b/i.test(firstLine)) loc = "Remote";
+
+  const stripLoc = (s: string) => s.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+  const pipe = firstLine.split(/\s*[|｜]\s*/).map((s) => s.trim()).filter(Boolean);
+  if (pipe.length >= 2) {
+    return { company: stripLoc(pipe[0]).slice(0, 60) || "Unknown", title: pipe[1].slice(0, 90), location: loc || "—" };
+  }
+  const dash = firstLine.split(/\s+[–—-]\s+/).map((s) => s.trim()).filter(Boolean);
+  if (dash.length >= 2) {
+    return { company: stripLoc(dash[0]).slice(0, 60) || "Unknown", title: dash.slice(1).join(" – ").slice(0, 90), location: loc || "—" };
+  }
+  return { company: "Unknown", title: firstLine.slice(0, 90) || "HN hiring post", location: loc || "—" };
+}
+
+async function fetchHackerNews(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const threadId = await latestHiringThreadId(signal);
+  const res = await fetch(`https://hn.algolia.com/api/v1/items/${threadId}`, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`HN Hiring: HTTP ${res.status}`);
+  const data = await res.json();
+  const comments: HNComment[] = (data?.children ?? []).filter((c: HNComment) => c && c.text);
+
+  const mapped: Job[] = comments.map((c) => {
+    const rawFirst = (c.text ?? "").split("<p>")[0];
+    const firstLine = clean(rawFirst);
+    const { company, title, location } = parseHNFirstLine(firstLine);
+    const full = clean(c.text ?? "");
+    const text = `${title} ${company} ${full}`;
+    return {
+      id: `hn-${c.id}`,
+      title,
+      company,
+      location,
+      region: inferRegion(`${location} ${text}`),
+      category: detectCategory(text),
+      tech_tags: detectTechTags(text).slice(0, 8),
+      salary: parseSalary(full),
+      posted: c.created_at ? timeAgo(c.created_at) : "Recent",
+      ts: toTs(c.created_at),
+      workMode: detectWorkMode(`${location} ${full}`),
+      source: "HN Hiring",
+      apply_link: `https://news.ycombinator.com/item?id=${c.id}`,
+      snippet: full
+    } as Job;
+  });
+
+  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- bdjobs (Bangladesh, via proxy) ---------------- */
+type BDJobsItem = {
+  Jobid: string; jobTitle?: string; companyName?: string;
+  location?: string; publishDate?: string; deadline?: string;
+  Salary?: string; WorkPlace?: string; experience?: string;
+  jobContext?: string; jobDescription?: string; OnlineJob?: string;
+};
+
+const BD_SEEDS_FIRST = ["developer", "engineer", "designer", "marketing", "sales", "support", "accountant", "remote"];
+const BD_SEEDS_EXTRA = ["officer", "executive", "manager", "assistant", "data", "hr", "accounts", "teacher"];
+
+type BDJobsResponse = { data?: BDJobsItem[]; premiumData?: BDJobsItem[]; error?: string };
+
+async function fetchBDSeed(keyword: string, signal?: AbortSignal, pg = 1): Promise<BDJobsItem[]> {
+  const res = await fetch(`/api/bdjobs?Keyword=${encodeURIComponent(keyword)}&pg=${pg}`, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`bdjobs: HTTP ${res.status}`);
+  const data: BDJobsResponse = await res.json();
+  if (data.error) throw new Error(`bdjobs: ${data.error}`);
+  return [...(data.premiumData ?? []), ...(data.data ?? [])];
+}
+
+function mapBDJob(j: BDJobsItem): Job {
+  const text = `${j.jobTitle ?? ""} ${j.companyName ?? ""} ${clean(j.jobContext ?? "")}`;
+  const loc = j.location || "Bangladesh";
+  const deadline = j.deadline ? ` Deadline: ${j.deadline}.` : "";
+  return {
+    id: `bdjobs-${j.Jobid}`,
+    title: j.jobTitle || "Untitled role",
+    company: j.companyName || "Unknown",
+    location: loc,
+    region: inferRegion(`${loc} Bangladesh ${text}`),
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: j.Salary && j.Salary !== "--" ? parseSalary(j.Salary) : "Not disclosed",
+    posted: j.publishDate ? timeAgo(j.publishDate) : "Recent",
+    ts: toTs(j.publishDate),
+    workMode: detectWorkMode(`${loc} ${j.WorkPlace ?? ""} ${text}`) || "Onsite",
+    source: "bdjobs",
+    apply_link: `https://bdjobs.com/h/details/${j.Jobid}`,
+    snippet: (clean(j.jobContext ?? j.jobDescription ?? "") + deadline).slice(0, 600)
+  } as Job;
+}
+
+async function fetchBDJobs(query: string, signal?: AbortSignal, onlySeeds?: string[]): Promise<Job[]> {
+  const seeds = onlySeeds ?? (query.trim() ? [query.trim()] : BD_SEEDS_FIRST);
+  const settled = await Promise.allSettled(seeds.map((s) => fetchBDSeed(s, signal)));
+  const seen = new Set<string>();
+  const out: Job[] = [];
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    for (const item of s.value) {
+      if (!item?.Jobid || seen.has(item.Jobid)) continue;
+      seen.add(item.Jobid);
+      out.push(mapBDJob(item));
+    }
+  }
+  if (settled.every((s) => s.status === "rejected")) throw new Error("bdjobs: all seed requests failed");
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- Progressive runner ---------------- */
+
+const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, signal?: AbortSignal) => Promise<Job[]> }> = [
+  { name: "bdjobs", fn: fetchBDJobs },
+  { name: "The Muse", fn: fetchMuse },
+  { name: "Greenhouse", fn: fetchGreenhouse },
+  { name: "Ashby", fn: fetchAshby },
+  { name: "Lever", fn: fetchLever },
+  { name: "Arbeitnow", fn: fetchArbeitnow },
+  { name: "Remotive", fn: fetchRemotive },
+  { name: "RemoteOK", fn: fetchRemoteOK },
+  { name: "Jobicy", fn: fetchJobicy },
+  { name: "Himalayas", fn: fetchHimalayas },
+  { name: "We Work Remotely", fn: fetchWWR },
+  { name: "LinkedIn", fn: fetchLinkedIn },
+  { name: "HN Hiring", fn: fetchHackerNews }
+];
+
+export type ProgressUpdate = { jobs: Job[]; statuses: SourceStatus[]; done: boolean; background: boolean };
+
+const MAX_JOBS = 1000;
+
+function isAbort(e: unknown): boolean {
+  return e instanceof DOMException ? e.name === "AbortError" : (e as Error)?.name === "AbortError";
+}
+
+async function eachLimit<T>(items: T[], limit: number, fn: (t: T) => Promise<void>, signal?: AbortSignal) {
+  for (let i = 0; i < items.length; i += limit) {
+    if (signal?.aborted) return;
+    await Promise.all(items.slice(i, i + limit).map(fn));
+  }
+}
+
+/** Pass 1: one fast sweep of every source so results appear quickly.
+ *  Pass 2 (background): keep digging — more bdjobs seeds, The Muse pages,
+ *  Jobicy + Himalayas cursor pages — streaming new jobs in until caps hit. */
+export async function searchJobsProgressive(
+  query: string,
+  onUpdate: (u: ProgressUpdate) => void,
+  signal?: AbortSignal
+): Promise<ProgressUpdate> {
+  const statuses: SourceStatus[] = FETCHERS.map((f) => ({ name: f.name, state: "loading", count: 0 }));
+  const collected: Job[] = [];
+
+  const emit = (done: boolean, background: boolean) => {
+    // Dedupe by canonical apply link AND by title+company, so the same role
+    // cross-posted to several boards only shows once.
+    const seenLink = new Set<string>();
+    const seenRole = new Set<string>();
+    const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const jobs = collected.filter((j) => {
+      if (!j.apply_link) return false;
+      // keyword search matches the title / skills / company, not the body
+      if (!matchesJobQuery(j, query)) return false;
+      const link = j.apply_link.split("#")[0].split("?")[0].replace(/\/+$/, "");
+      const role = `${norm(j.title)}@${norm(j.company)}`;
+      if (seenLink.has(link) || (j.company && j.company !== "Unknown" && seenRole.has(role))) return false;
+      seenLink.add(link);
+      seenRole.add(role);
+      return true;
+    }).slice(0, MAX_JOBS);
+    onUpdate({ jobs, statuses: [...statuses], done, background });
+    return { jobs, statuses, done, background };
+  };
+  const mark = (name: string, patch: Partial<SourceStatus>) => {
+    const i = statuses.findIndex((s) => s.name === name);
+    if (i >= 0) statuses[i] = { ...statuses[i], ...patch };
+  };
+  const bump = (name: string, add: number) => {
+    const cur = statuses.find((s) => s.name === name);
+    mark(name, { state: "done", count: (cur?.count ?? 0) + add });
+  };
+
+  onUpdate({ jobs: [], statuses: [...statuses], done: false, background: false });
+
+  // ---- Pass 1 ----
+  await Promise.all(
+    FETCHERS.map(async (f) => {
+      if (signal?.aborted) return;
+      try {
+        const found = await f.fn(query, signal);
+        collected.push(...found);
+        mark(f.name, { state: "done", count: found.length });
+      } catch (e) {
+        if (isAbort(e) || signal?.aborted) return;
+        mark(f.name, { state: "failed", count: 0, error: e instanceof Error ? e.message : "failed" });
+      }
+      emit(false, false);
+    })
+  );
+  if (signal?.aborted) return emit(true, false);
+
+  // ---- Pass 2: background collection ----
+  emit(false, true);
+
+  // 2a. bdjobs: extra seeds + deeper pages per seed
+  const pass1Seeds = new Set(query.trim() ? [query.trim()] : BD_SEEDS_FIRST);
+  const bgSeeds = query.trim() ? [...BD_SEEDS_FIRST, ...BD_SEEDS_EXTRA] : BD_SEEDS_EXTRA;
+  const seenBD = new Set<string>();
+  for (const j of collected) {
+    const m = /^bdjobs-(.+)$/.exec(j.id);
+    if (m) seenBD.add(m[1]);
+  }
+  await eachLimit(bgSeeds, 3, async (seed) => {
+    if (signal?.aborted) return;
+    const startPg = pass1Seeds.has(seed) ? 2 : 1;
+    for (let pg = startPg; pg <= 6 && !signal?.aborted; pg++) {
+      let items: BDJobsItem[];
+      try {
+        items = await fetchBDSeed(seed, signal, pg);
+      } catch (e) {
+        if (!isAbort(e)) break;
+        return;
+      }
+      const fresh = items.filter((it) => it?.Jobid && !seenBD.has(it.Jobid));
+      for (const it of items) if (it?.Jobid) seenBD.add(it.Jobid);
+      if (fresh.length === 0) break;
+      const kept = applyQueryFilter(fresh.map(mapBDJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query);
+      if (kept.length > 0) { collected.push(...kept); bump("bdjobs", kept.length); emit(false, true); }
+      if (collected.length >= MAX_JOBS) return;
+    }
+  }, signal);
+
+  // 2b. The Muse: a few more pages
+  for (let p = 5; p <= 8 && !signal?.aborted && collected.length < MAX_JOBS; p++) {
+    try {
+      const items = await fetchMusePage(p, signal);
+      const kept = applyQueryFilter(
+        items,
+        (j) => `${j.name} ${j.company?.name ?? ""} ${(j.categories ?? []).map((c) => c.name).join(" ")} ${museLocation(j)}`,
+        query
+      ).slice(0, 60).map(mapMuseItem);
+      if (kept.length > 0) { collected.push(...kept); bump("The Muse", kept.length); emit(false, true); }
+    } catch (e) {
+      if (isAbort(e)) break;
+    }
+  }
+
+  // 2c. Jobicy: follow cursor pages
+  let cursor = jobicyCursor;
+  for (let page = 0; page < 3 && cursor && !signal?.aborted; page++) {
+    try {
+      const res = await fetchJobicyPage(cursor, signal);
+      cursor = res.hasMore ? res.nextCursor : null;
+      const kept = applyQueryFilter(
+        res.items,
+        (j) => `${j.jobTitle} ${j.companyName} ${(j.jobIndustry ?? []).join(" ")} ${j.jobExcerpt ?? ""}`,
+        query
+      ).slice(0, 80).map(mapJobicyItem);
+      if (kept.length > 0) { collected.push(...kept); bump("Jobicy", kept.length); emit(false, true); }
+    } catch (e) {
+      if (isAbort(e)) break;
+    }
+  }
+
+  // 2d. Himalayas: follow cursor pages
+  let hcursor = himalayasCursor;
+  for (let page = 0; page < 2 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
+    try {
+      const res = await fetchHimalayasPage(hcursor, signal);
+      hcursor = res.nextCursor;
+      const kept = applyQueryFilter(
+        res.items,
+        (j) => `${j.title} ${j.companyName ?? ""} ${(j.categories ?? []).join(" ")} ${j.excerpt ?? ""}`,
+        query
+      ).slice(0, 80).map(mapHimalayas);
+      if (kept.length > 0) { collected.push(...kept); bump("Himalayas", kept.length); emit(false, true); }
+    } catch (e) {
+      if (isAbort(e)) break;
+    }
+  }
+
+  return emit(true, false);
+}
+
+/** One-shot variant (kept for compatibility). */
+export async function searchJobs(query: string): Promise<{ jobs: Job[]; errors: string[] }> {
+  let last: ProgressUpdate = { jobs: [], statuses: [], done: false, background: false };
+  await searchJobsProgressive(query, (u) => { last = u; });
+  return {
+    jobs: last.jobs,
+    errors: last.statuses.filter((s) => s.state === "failed").map((s) => `${s.name}: ${s.error ?? "failed"}`)
+  };
+}

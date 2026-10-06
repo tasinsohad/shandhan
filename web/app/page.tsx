@@ -1,0 +1,453 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AuthProvider } from "../lib/auth";
+import { searchJobsProgressive, SOURCE_NAMES, type SourceStatus } from "../lib/sources";
+import type { Job } from "../lib/parse";
+import { queryRelevance } from "../lib/parse";
+import { useSavedJobs } from "../lib/store";
+
+import { Header } from "../components/Header";
+import { SearchBar } from "../components/SearchBar";
+import { Filters } from "../components/Filters";
+import { JobCard } from "../components/JobCard";
+import { JobDetail } from "../components/JobDetail";
+import { SourceBar } from "../components/SourceBar";
+import { SignInModal } from "../components/SignInModal";
+import { JobListSkeleton, DetailSkeleton } from "../components/Skeletons";
+import { LogoMark } from "../components/Logo";
+import { AlertIcon, BookmarkIcon, SearchIcon, SlidersIcon, XIcon } from "../components/icons";
+
+const REGIONS = ["All", "Bangladesh", "USA", "Canada", "EU", "Australia", "Remote", "Other"];
+const CATEGORIES = ["All", "Software Engineering", "AI & Automation", "Data & Analytics", "DevOps & Cloud", "Design", "Product", "Marketing", "Sales", "Customer Support", "Operations & HR", "Finance & Legal", "General"];
+const SOURCES = ["All", ...SOURCE_NAMES];
+const WORKMODES = ["All", "Remote", "Hybrid", "Onsite"];
+
+type Sort = "relevance" | "newest";
+
+function countBy(jobs: Job[], key: "region" | "category" | "source" | "workMode"): Record<string, number> {
+  const m: Record<string, number> = {};
+  for (const j of jobs) m[j[key]] = (m[j[key]] ?? 0) + 1;
+  return m;
+}
+function withAll(counts: Record<string, number>, total: number): Record<string, number> {
+  return { All: total, ...counts };
+}
+
+/** Round-robin by source so the default feed mixes all boards instead of
+ *  showing one source's whole batch first. */
+function interleaveBySource(jobs: Job[]): Job[] {
+  const groups = new Map<string, Job[]>();
+  for (const j of jobs) {
+    const g = groups.get(j.source);
+    if (g) g.push(j);
+    else groups.set(j.source, [j]);
+  }
+  const lists = Array.from(groups.values());
+  const out: Job[] = [];
+  for (let i = 0; out.length < jobs.length; i++) {
+    let pushed = false;
+    for (const l of lists) if (i < l.length) { out.push(l[i]); pushed = true; }
+    if (!pushed) break;
+  }
+  return out;
+}
+
+function Inner() {
+  const [what, setWhat] = useState("");
+  const [where, setWhere] = useState("");
+  const [region, setRegion] = useState("All");
+  const [category, setCategory] = useState("All");
+  const [source, setSource] = useState("All");
+  const [mode, setMode] = useState("All");
+  const [sort, setSort] = useState<Sort>("relevance");
+  const [activeQuery, setActiveQuery] = useState("");
+
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [collecting, setCollecting] = useState(false);
+  const [statuses, setStatuses] = useState<SourceStatus[]>([]);
+  const [elapsed, setElapsed] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showSaved, setShowSaved] = useState(false);
+  const [userSearched, setUserSearched] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [mobileFilters, setMobileFilters] = useState(false);
+
+  const { saved, toggle, isSaved } = useSavedJobs();
+  const abortRef = useRef<AbortController | null>(null);
+
+  const run = useCallback(async (q: string) => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setLoading(true); setCollecting(false);
+    setStatuses([]); setElapsed(0); setStarted(true); setSelectedId(null); setActiveQuery(q.trim());
+    const t0 = Date.now();
+    const timer = window.setInterval(() => setElapsed((Date.now() - t0) / 1000), 200);
+    try {
+      await searchJobsProgressive(q, (u) => {
+        if (ctrl.signal.aborted) return;
+        setJobs([...u.jobs]);
+        setStatuses(u.statuses);
+        if (u.background) { setLoading(false); setCollecting(true); }
+        if (u.jobs.length > 0) setSelectedId((prev) => prev ?? u.jobs[0].id);
+      }, ctrl.signal);
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") {
+        setStatuses([{ name: "Search", state: "failed", count: 0, error: e instanceof Error ? e.message : "Search failed" }]);
+      }
+    } finally {
+      window.clearInterval(timer);
+      setElapsed((Date.now() - t0) / 1000);
+      setLoading(false); setCollecting(false);
+    }
+  }, []);
+
+  const stop = () => abortRef.current?.abort();
+
+  const doSearch = useCallback((q: string) => {
+    setUserSearched(true); setShowSaved(false); setMobileFilters(false);
+    run(q);
+  }, [run]);
+
+  const onExample = useCallback((q: string) => { setWhat(q); doSearch(q); }, [doSearch]);
+
+  const showSearchHome = useCallback(() => { setShowSaved(false); setSheetOpen(false); }, []);
+
+  useEffect(() => { run(""); return () => abortRef.current?.abort(); }, [run]);
+
+  // base = current dataset filtered only by the free-text "where"
+  const base = useMemo(() => {
+    const src = showSaved ? saved : jobs;
+    const w = where.trim().toLowerCase();
+    if (!w) return src;
+    return src.filter((j) => `${j.location} ${j.region}`.toLowerCase().includes(w));
+  }, [jobs, saved, showSaved, where]);
+
+  const mRegion = (j: Job) => region === "All" || j.region === region;
+  const mCategory = (j: Job) => category === "All" || j.category === category;
+  const mSource = (j: Job) => source === "All" || j.source === source;
+  const mMode = (j: Job) => mode === "All" || j.workMode === mode;
+
+  // faceted counts: each facet counted against the OTHER active facets
+  const modeCounts = useMemo(() => {
+    const s = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j));
+    return withAll(countBy(s, "workMode"), s.length);
+  }, [base, region, category, source]);
+  const regionCounts = useMemo(() => {
+    const s = base.filter((j) => mCategory(j) && mSource(j) && mMode(j));
+    return withAll(countBy(s, "region"), s.length);
+  }, [base, category, source, mode]);
+  const categoryCounts = useMemo(() => {
+    const s = base.filter((j) => mRegion(j) && mSource(j) && mMode(j));
+    return withAll(countBy(s, "category"), s.length);
+  }, [base, region, source, mode]);
+  const sourceCounts = useMemo(() => {
+    const s = base.filter((j) => mRegion(j) && mCategory(j) && mMode(j));
+    return withAll(countBy(s, "source"), s.length);
+  }, [base, region, category, mode]);
+
+  const visible = useMemo(() => {
+    const out = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j) && mMode(j));
+    if (sort === "newest") return [...out].sort((a, b) => b.ts - a.ts);
+    // relevance with an active query: title matches first, then newest.
+    if (activeQuery && !showSaved) {
+      return [...out].sort((a, b) => queryRelevance(a, activeQuery) - queryRelevance(b, activeQuery) || b.ts - a.ts);
+    }
+    // browse feed: interleave boards for source diversity.
+    return showSaved ? out : interleaveBySource(out);
+  }, [base, region, category, source, mode, sort, showSaved, activeQuery]);
+
+  const selected = useMemo(
+    () => visible.find((j) => j.id === selectedId) ?? visible[0] ?? null,
+    [visible, selectedId]
+  );
+
+  const hasFailures = statuses.some((s) => s.state === "failed");
+  const allFailed = statuses.length > 0 && statuses.every((s) => s.state === "failed");
+  const heroMode = !userSearched && !showSaved;
+  const clearFilters = () => { setRegion("All"); setCategory("All"); setSource("All"); setMode("All"); setWhere(""); };
+
+  const selectJob = (id: string) => { setSelectedId(id); setSheetOpen(true); };
+
+  // keyboard navigation
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+      if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("scout-what")?.focus(); return; }
+      if (typing) return;
+      if (visible.length === 0) return;
+      const i = Math.max(0, visible.findIndex((j) => j.id === selected?.id));
+      if (e.key === "j" || e.key === "ArrowDown") {
+        e.preventDefault(); setSelectedId(visible[Math.min(i + 1, visible.length - 1)].id);
+      } else if (e.key === "k" || e.key === "ArrowUp") {
+        e.preventDefault(); setSelectedId(visible[Math.max(i - 1, 0)].id);
+      } else if (e.key === "Enter" && selected) {
+        window.open(selected.apply_link, "_blank", "noopener");
+      } else if (e.key.toLowerCase() === "s" && selected) {
+        toggle(selected);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible, selected, toggle]);
+
+  const activeChips: Array<{ label: string; clear: () => void }> = [];
+  if (mode !== "All") activeChips.push({ label: mode, clear: () => setMode("All") });
+  if (region !== "All") activeChips.push({ label: region, clear: () => setRegion("All") });
+  if (category !== "All") activeChips.push({ label: category, clear: () => setCategory("All") });
+  if (source !== "All") activeChips.push({ label: source, clear: () => setSource("All") });
+  if (where.trim()) activeChips.push({ label: `“${where.trim()}”`, clear: () => setWhere("") });
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header
+        savedCount={saved.length}
+        showSaved={showSaved}
+        onToggleSaved={() => { setShowSaved((s) => !s); setSheetOpen(false); }}
+        onShowSearch={showSearchHome}
+        onSignIn={() => setSignInOpen(true)}
+      />
+
+      {/* Search zone */}
+      {!showSaved ? (
+        <div className={`themed border-b border-line ${heroMode ? "bg-surface" : "bg-surface/60"}`}>
+          <div className="mx-auto max-w-6xl px-4">
+            <SearchBar
+              what={what} where={where} setWhat={setWhat} setWhere={setWhere}
+              onSubmit={() => doSearch(what)} loading={loading && !collecting}
+              hero={heroMode} onExample={onExample}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="themed border-b border-line bg-surface">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-4">
+            <BookmarkIcon size={18} className="text-brand-ink" />
+            <h1 className="text-[16px] font-bold text-ink">Saved roles</h1>
+            <span className="text-[13px] text-muted">{saved.length} {saved.length === 1 ? "role" : "roles"}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Source progress */}
+      {started && !showSaved && (
+        <div className="mx-auto w-full max-w-6xl px-4 pt-4">
+          <SourceBar statuses={statuses} elapsed={elapsed} collecting={collecting} onStop={stop} total={jobs.length} />
+        </div>
+      )}
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4">
+        <div className="grid gap-4 lg:grid-cols-[232px_minmax(0,1fr)]">
+          {/* Desktop sidebar */}
+          <aside className="hidden lg:sticky lg:top-[72px] lg:block lg:self-start">
+            <div className="themed rounded-xl border border-line bg-surface p-3 shadow-card">
+              <Filters
+                regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES}
+                region={region} category={category} source={source} mode={mode}
+                regionCounts={regionCounts} categoryCounts={categoryCounts} sourceCounts={sourceCounts} modeCounts={modeCounts}
+                onRegion={setRegion} onCategory={setCategory} onSource={setSource} onMode={setMode}
+                onClear={clearFilters} hasFailures={hasFailures}
+              />
+            </div>
+          </aside>
+
+          <section>
+            {/* Toolbar */}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setMobileFilters((v) => !v)}
+                className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-ink shadow-card lg:hidden"
+              >
+                <SlidersIcon size={15} /> Filters
+                {activeChips.length > 0 && <span className="rounded-full bg-brand/15 px-1.5 text-[11px] font-semibold text-brand-ink">{activeChips.length}</span>}
+              </button>
+
+              <span className="text-[13px] text-muted">
+                <span className="font-semibold text-ink">{visible.length.toLocaleString()}</span> {showSaved ? "saved" : "results"}
+              </span>
+
+              {/* active filter chips */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeChips.map((c) => (
+                  <button
+                    key={c.label}
+                    onClick={c.clear}
+                    className="focus-ring inline-flex items-center gap-1 rounded-full bg-brand/[0.08] px-2.5 py-1 text-[12px] font-medium text-brand-ink ring-1 ring-brand/15 transition-colors hover:bg-brand/[0.14]"
+                  >
+                    {c.label} <XIcon size={12} />
+                  </button>
+                ))}
+              </div>
+
+              <label className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted">
+                <span className="hidden sm:inline">Sort</span>
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as Sort)}
+                  className="focus-ring cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink outline-none"
+                >
+                  <option value="relevance">Relevance</option>
+                  <option value="newest">Newest first</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Mobile filters */}
+            {mobileFilters && (
+              <div className="themed mb-3 animate-fade-up rounded-xl border border-line bg-surface p-3 shadow-card lg:hidden">
+                <Filters
+                  regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES}
+                  region={region} category={category} source={source} mode={mode}
+                  regionCounts={regionCounts} categoryCounts={categoryCounts} sourceCounts={sourceCounts} modeCounts={modeCounts}
+                  onRegion={setRegion} onCategory={setCategory} onSource={setSource} onMode={setMode}
+                  onClear={clearFilters} hasFailures={hasFailures}
+                />
+              </div>
+            )}
+
+            {/* List + detail */}
+            <div className="themed grid overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:grid-cols-[360px_minmax(0,1fr)]">
+              {/* List */}
+              <div className="pane-scroll max-h-[64vh] overflow-y-auto border-b border-line lg:max-h-[calc(100vh-13rem)] lg:border-b-0 lg:border-r">
+                {loading && jobs.length === 0 && !allFailed && <JobListSkeleton rows={7} />}
+
+                {allFailed && (
+                  <div className="flex flex-col items-center px-6 py-14 text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-danger/12 text-danger">
+                      <AlertIcon size={22} />
+                    </div>
+                    <p className="mt-3 text-[14px] font-semibold text-ink">Couldn’t reach the job boards</p>
+                    <p className="mt-1 max-w-[36ch] text-[13px] text-muted">Check your connection and try again — the sources are public and sometimes rate-limit.</p>
+                    <button onClick={() => run(what)} className="focus-ring mt-4 rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-brand-contrast hover:bg-brand-hover">
+                      Retry search
+                    </button>
+                  </div>
+                )}
+
+                {!loading && !allFailed && started && visible.length === 0 && (
+                  <div className="flex flex-col items-center px-6 py-14 text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-2 text-muted">
+                      {showSaved ? <BookmarkIcon size={22} /> : <SearchIcon size={22} />}
+                    </div>
+                    <p className="mt-3 text-[14px] font-semibold text-ink">
+                      {showSaved ? "No saved roles yet" : "No roles match those filters"}
+                    </p>
+                    <p className="mt-1 max-w-[38ch] text-[13px] text-muted">
+                      {showSaved
+                        ? "Tap the bookmark on any role to keep it here for later."
+                        : "Try a broader title, clear the location, or reset the filters."}
+                    </p>
+                    {!showSaved && activeChips.length > 0 && (
+                      <button onClick={clearFilters} className="focus-ring mt-4 rounded-lg border border-line px-4 py-2 text-[13px] font-medium text-ink hover:bg-surface-2">
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {visible.map((j) => (
+                  <JobCard
+                    key={j.id} job={j} active={selected?.id === j.id} saved={isSaved(j.id)}
+                    onSelect={() => selectJob(j.id)} onToggleSave={() => toggle(j)}
+                  />
+                ))}
+
+                {collecting && visible.length > 0 && (
+                  <div className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-muted">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />
+                    Scanning more sources…
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop detail */}
+              <div className="hidden max-h-[calc(100vh-13rem)] lg:block">
+                {loading && jobs.length === 0 && !allFailed ? (
+                  <DetailSkeleton />
+                ) : (
+                  <JobDetail job={selected} saved={selected ? isSaved(selected.id) : false} onToggleSave={() => selected && toggle(selected)} />
+                )}
+              </div>
+            </div>
+
+            <p className="mt-3 hidden items-center gap-3 text-[12px] text-faint lg:flex">
+              <span>Keyboard:</span>
+              <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px]">J</kbd>
+              <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px]">K</kbd>
+              <span>move ·</span>
+              <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px]">↵</kbd>
+              <span>apply ·</span>
+              <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px]">S</kbd>
+              <span>save ·</span>
+              <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px]">/</kbd>
+              <span>search</span>
+            </p>
+          </section>
+        </div>
+      </main>
+
+      <Footer />
+
+      {/* Mobile detail sheet */}
+      {sheetOpen && selected && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setSheetOpen(false)} />
+          <div className="themed absolute inset-x-0 bottom-0 top-10 animate-sheet-up overflow-hidden rounded-t-2xl border border-line bg-surface shadow-sheet">
+            <JobDetail job={selected} saved={isSaved(selected.id)} onToggleSave={() => toggle(selected)} onBack={() => setSheetOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
+    </div>
+  );
+}
+
+function DeveloperMark() {
+  return (
+    <Link href="/developer" className="group flex items-center gap-2 transition-colors hover:text-ink" title="About Tasin Sohad">
+      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-contrast">TS</span>
+      <span>Built by <span className="font-medium text-ink group-hover:underline">Tasin Sohad</span></span>
+    </Link>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="themed mt-4 border-t border-line bg-surface">
+      <div className="mx-auto max-w-6xl px-4 py-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <LogoMark size={26} />
+            <div className="leading-tight">
+              <div className="text-[13px] font-bold text-ink">Sandhan <span className="font-bengali font-medium text-brand-ink">সন্ধান</span></div>
+              <div className="text-[11.5px] text-muted">The search, done for you — Bangladesh &amp; worldwide.</div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted sm:ml-auto">
+            <DeveloperMark />
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3 text-[11px] text-faint">
+          <span className="font-medium text-muted">10 sources:</span>
+          {SOURCE_NAMES.map((s, i) => (
+            <span key={s}>{s}{i < SOURCE_NAMES.length - 1 ? " ·" : ""}</span>
+          ))}
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export default function Page() {
+  return (
+    <AuthProvider>
+      <Inner />
+    </AuthProvider>
+  );
+}

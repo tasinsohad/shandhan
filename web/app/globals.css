@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- Design tokens (RGB channel triplets for Tailwind alpha support) ---- */
+:root {
+  --bg: 246 247 249;
+  --surface: 255 255 255;
+  --surface-2: 238 241 245;
+  --ink: 17 21 34;
+  --muted: 91 100 116;
+  --faint: 139 147 162;
+  --line: 228 231 236;
+
+  --brand: 15 118 110;          /* teal-700 — solid fills, white text ok */
+  --brand-hover: 17 94 89;      /* teal-800 */
+  --brand-ink: 15 118 110;      /* teal used as text/icon on light */
+  --brand-contrast: 255 255 255;
+
+  --accent: 180 83 9;           /* amber-700 — "new/hot" on light */
+  --accent-ink: 180 83 9;
+
+  --success: 21 128 61;
+  --danger: 185 28 28;
+
+  --shadow: 15 23 42;
+  color-scheme: light;
+}
+
+* { border-color: rgb(var(--line)); }
+
+html, body {
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+}
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: inherit; }
+
+/* Thin scrollbars */
+.pane-scroll { scrollbar-width: thin; scrollbar-color: rgb(var(--faint) / 0.5) transparent; }
+.pane-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.pane-scroll::-webkit-scrollbar-track { background: transparent; }
+.pane-scroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--faint) / 0.4);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+.pane-scroll:hover::-webkit-scrollbar-thumb { background: rgb(var(--faint) / 0.6); background-clip: content-box; }
+
+/* Skeleton shimmer */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgb(var(--surface-2));
+  border-radius: 6px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.045), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+/* Focus ring, consistent across controls */
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--brand-ink) / 0.6);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton::after { animation: none; }
+}
