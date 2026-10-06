@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../lib/auth";
@@ -98,15 +98,16 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const hydrated = useRef(false);
+  const [ready, setReady] = useState(false);
 
-  // populate the form once the saved profile has loaded
+  // populate the form once the saved profile has loaded, then reveal it —
+  // avoids a flash of empty fields while the cloud profile is still loading
   useEffect(() => {
-    if (loaded && !hydrated.current) {
+    if (loaded && !ready) {
       if (profile) setForm({ ...EMPTY_PROFILE, ...profile });
-      hydrated.current = true;
+      setReady(true);
     }
-  }, [loaded, profile]);
+  }, [loaded, profile, ready]);
 
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -142,6 +143,11 @@ export default function ProfilePage() {
           every result shows a match % and what fits or is missing. {user ? "" : "Sign in to sync it across devices."}
         </p>
 
+        {!ready ? (
+          <div className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-24 text-[13px] text-muted">
+            <SpinnerIcon size={16} className="animate-spin" /> Loading your profile…
+          </div>
+        ) : (
         <form className="mt-6 space-y-5" onSubmit={onSave}>
           <Section title="Personal details">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -197,6 +203,7 @@ export default function ProfilePage() {
             </button>
           </div>
         </form>
+        )}
       </main>
     </div>
   );
