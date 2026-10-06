@@ -46,13 +46,14 @@ function Avatar() {
         alt={DEV.name}
         onError={() => setOk(false)}
         onLoad={(e) => { if ((e.target as HTMLImageElement).naturalWidth === 0) setOk(false); }}
-        className="h-20 w-20 rounded-2xl object-cover shadow-pop ring-4 ring-surface sm:h-24 sm:w-24"
+        style={{ objectPosition: "50% 22%" }}
+        className="h-32 w-32 rounded-2xl object-cover shadow-pop ring-4 ring-surface sm:h-40 sm:w-40"
       />
     );
   }
   return (
     <span
-      className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-brand to-brand-hover text-[26px] font-bold text-white shadow-pop ring-4 ring-surface sm:h-24 sm:w-24"
+      className="flex h-32 w-32 items-center justify-center rounded-2xl bg-gradient-to-br from-brand to-brand-hover text-[40px] font-bold text-white shadow-pop ring-4 ring-surface sm:h-40 sm:w-40"
       aria-hidden
     >
       {DEV.initials}
@@ -101,9 +102,9 @@ export default function DeveloperPage() {
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:py-12">
         {/* profile hero */}
         <section className="themed overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-          <div className="h-24 bg-gradient-to-br from-brand/20 via-brand/10 to-transparent sm:h-28" />
+          <div className="h-28 bg-gradient-to-br from-brand/20 via-brand/10 to-transparent sm:h-32" />
           <div className="px-5 pb-6 sm:px-8">
-            <div className="-mt-10 flex items-end gap-4 sm:-mt-12">
+            <div className="-mt-16 flex items-end gap-4 sm:-mt-20">
               <Avatar />
             </div>
             <div className="mt-4">
