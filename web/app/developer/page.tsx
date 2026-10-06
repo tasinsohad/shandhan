@@ -18,7 +18,7 @@ const DEV = {
   location: "Chattogram, Bangladesh",
   company: "Nextus.ai",
   education: "University of Chittagong",
-  bio: "Enterprise AI consultant building AI systems and automation that help companies grow.",
+  bio: "",
   links: {
     linkedin: "https://www.linkedin.com/in/tasinsohad",
     email: "tasinsohad7565@gmail.com",
@@ -117,7 +117,7 @@ export default function DeveloperPage() {
                 {DEV.education && (<><span className="text-faint">·</span><span>{DEV.education}</span></>)}
               </div>
 
-              <p className="mt-4 max-w-[62ch] text-pretty text-[14.5px] leading-7 text-ink/90">{DEV.bio}</p>
+              {DEV.bio && <p className="mt-4 max-w-[62ch] text-pretty text-[14.5px] leading-7 text-ink/90">{DEV.bio}</p>}
 
               <div className="mt-5 flex flex-wrap gap-2">
                 {links.linkedin && <LinkButton href={links.linkedin} label="LinkedIn" primary />}
