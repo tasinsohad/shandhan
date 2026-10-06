@@ -46,7 +46,7 @@ function Avatar() {
         alt={DEV.name}
         onError={() => setOk(false)}
         onLoad={(e) => { if ((e.target as HTMLImageElement).naturalWidth === 0) setOk(false); }}
-        style={{ objectPosition: "50% 22%" }}
+        style={{ objectPosition: "50% 45%" }}
         className="h-32 w-32 rounded-2xl object-cover shadow-pop ring-4 ring-surface sm:h-40 sm:w-40"
       />
     );
