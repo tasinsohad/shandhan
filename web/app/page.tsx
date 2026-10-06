@@ -246,7 +246,7 @@ function Inner() {
           </div>
         ) : (
           <div className="border-b border-line bg-surface">
-            <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6">
+            <div className="mx-auto max-w-[1600px] px-4 py-3 sm:px-6">
               <SearchForm
                 what={what} where={where} setWhat={setWhat} setWhere={setWhere}
                 onSubmit={() => doSearch(what)} loading={loading && !collecting}
@@ -256,7 +256,7 @@ function Inner() {
         )
       ) : (
         <div className="themed border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-4">
+          <div className="mx-auto flex max-w-[1600px] items-center gap-2 px-4 py-4">
             <BookmarkIcon size={18} className="text-ink" />
             <h1 className="text-[18px] font-extrabold tracking-[-0.02em] text-ink">Saved roles</h1>
             <span className="text-[13px] text-muted">{saved.length} {saved.length === 1 ? "role" : "roles"}</span>
@@ -266,14 +266,14 @@ function Inner() {
 
       {/* Source progress */}
       {started && !showSaved && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
+        <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6">
           <SourceBar statuses={statuses} elapsed={elapsed} collecting={collecting} onStop={stop} total={jobs.length} />
         </div>
       )}
 
       {(started || showSaved) && (
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6">
-        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-4 sm:px-6">
+        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)]">
           {/* Desktop sidebar */}
           <aside className="hidden lg:sticky lg:top-[72px] lg:block lg:self-start">
             <div className="pane-scroll themed max-h-[calc(100vh-88px)] overflow-y-auto rounded-[14px] border border-line bg-surface p-3">
@@ -353,7 +353,7 @@ function Inner() {
             )}
 
             {/* List + detail */}
-            <div className="themed grid overflow-hidden rounded-[14px] border border-line bg-surface lg:grid-cols-[380px_minmax(0,1fr)]">
+            <div className="themed grid overflow-hidden rounded-[14px] border border-line bg-surface lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[460px_minmax(0,1fr)]">
               {/* List */}
               <div className="pane-scroll max-h-[64vh] overflow-y-auto border-b border-line lg:max-h-[calc(100vh-13rem)] lg:border-b-0 lg:border-r">
                 {loading && jobs.length === 0 && !allFailed && <JobListSkeleton rows={7} />}
@@ -483,7 +483,7 @@ function DeveloperMark() {
 function Footer() {
   return (
     <footer className="themed mt-8 border-t border-line bg-surface">
-      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+      <div className="mx-auto max-w-[1600px] px-4 py-7 sm:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5">
             <LogoMark size={26} />
