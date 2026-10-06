@@ -113,6 +113,9 @@ export function JobCard({
 
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {match && <MatchChip score={match.score} />}
+            {match && match.score >= 70 && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-success-soft px-2 py-[3px] text-[11px] font-bold text-success">★ Recommended</span>
+            )}
             {fresh && <NewPill />}
             {job.salary !== "Not disclosed" && <Chip tone="pay">{job.salary}</Chip>}
             <WorkModeBadge mode={job.workMode} />

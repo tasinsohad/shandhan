@@ -33,13 +33,18 @@ export function matchJob(job: Job, profile: Profile): MatchResult {
   let total = 0;
   let got = 0;
 
-  // Skills — the heaviest signal
+  // Skills — the heaviest signal. "What fits" = your skills this job mentions.
   if (profile.skills.length) {
     const w = 50; total += w;
     const found = profile.skills.filter((s) => s && hay.includes(s.toLowerCase()));
     got += w * (found.length / profile.skills.length);
     found.forEach((s) => matched.push(s));
-    profile.skills.filter((s) => s && !hay.includes(s.toLowerCase())).slice(0, 8).forEach((s) => missing.push(s));
+  }
+  // Gaps = skills THIS JOB asks for that aren't in your profile (not your own
+  // unused skills — those aren't gaps).
+  if (job.tech_tags.length) {
+    const have = new Set(profile.skills.map((s) => s.toLowerCase()));
+    job.tech_tags.filter((t) => t && !have.has(t.toLowerCase())).slice(0, 6).forEach((t) => missing.push(t));
   }
 
   // Desired role / title
