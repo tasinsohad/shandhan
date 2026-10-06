@@ -53,6 +53,10 @@ export default {
           from: { opacity: "0", transform: "translateY(6px)" },
           to: { opacity: "1", transform: "translateY(0)" }
         },
+        rise: {
+          from: { opacity: "0", transform: "translateY(18px)" },
+          to: { opacity: "1", transform: "translateY(0)" }
+        },
         "sheet-up": {
           from: { transform: "translateY(100%)" },
           to: { transform: "translateY(0)" }
@@ -67,6 +71,7 @@ export default {
         shimmer: "shimmer 1.4s infinite",
         "fade-in": "fade-in 0.2s ease-out",
         "fade-up": "fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1)",
+        rise: "rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both",
         "sheet-up": "sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1)",
         "pop-in": "pop-in 0.26s cubic-bezier(0.22, 1, 0.36, 1)"
       }
