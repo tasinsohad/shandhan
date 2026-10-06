@@ -433,9 +433,22 @@ function Inner() {
 }
 
 function DeveloperMark() {
+  const [imgOk, setImgOk] = useState(true);
   return (
     <Link href="/developer" className="group flex items-center gap-2 transition-colors hover:text-ink" title="About Tasin Sohad">
-      <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-contrast">TS</span>
+      {imgOk ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src="/developer.jpg"
+          alt="Tasin Sohad"
+          width={22}
+          height={22}
+          onError={() => setImgOk(false)}
+          className="h-[22px] w-[22px] rounded-full object-cover ring-1 ring-line"
+        />
+      ) : (
+        <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-contrast">TS</span>
+      )}
       <span>Developed by <span className="font-medium text-ink group-hover:underline">Tasin Sohad</span></span>
     </Link>
   );
