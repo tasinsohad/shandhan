@@ -14,7 +14,8 @@ export type SourceStatus = {
 };
 
 export const SOURCE_NAMES = [
-  "bdjobs", "Skill Jobs", "Shomvob", "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
+  "bdjobs", "Skill Jobs", "Shomvob", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
+  "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
   "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "LinkedIn", "HN Hiring"
 ] as const;
 
@@ -799,6 +800,281 @@ async function fetchShomvob(query: string, signal?: AbortSignal): Promise<Job[]>
   return applyQueryFilter(items.map(mapShomvob), (j) => `${j.title} ${j.company} ${j.location}`, query).slice(0, 120);
 }
 
+/* ---------------- Shared helpers for Bangladesh HTML/REST portals ---------------- */
+// These portals don't send CORS, so they're read through the host-allowlisted
+// proxy. Pages come back as HTML we parse with DOMParser (same pattern as
+// LinkedIn / We Work Remotely); bdjobscareers exposes a WordPress REST feed.
+
+const BD_CITIES = [
+  "Dhaka", "Chattogram", "Chittagong", "Khulna", "Rajshahi", "Sylhet", "Barishal", "Barisal",
+  "Rangpur", "Mymensingh", "Gazipur", "Narayanganj", "Cumilla", "Comilla", "Bogura", "Bogra",
+  "Jashore", "Jessore", "Savar", "Tangail", "Cox's Bazar"
+];
+function bdCity(text: string, fallback = "Bangladesh"): string {
+  const hit = BD_CITIES.find((c) => new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
+  return hit || fallback;
+}
+
+/** Strip emoji / decoration and cut a "… Job Circular 2026 নিয়োগ" style post
+ *  title down to the employer name. */
+function circularCompany(rawTitle: string): string {
+  let t = decodeEntities(rawTitle || "").replace(/\s+/g, " ").trim();
+  t = t.replace(/[←-⇿⌀-➿⬀-⯿️❤☀-⛿]/g, " ");
+  t = t.split(/\b(?:job\s*circular|recruitment|vacanc|hiring|career\b)/i)[0];
+  t = t.split("নিয়োগ")[0].split("চাকরি")[0].split("বিজ্ঞপ্তি")[0];
+  t = t.replace(/\b(?:19|20)\d{2}\b.*$/, "");
+  t = t.replace(/\s*[|–—].*$/, "");
+  t = t.replace(/\s+/g, " ").trim();
+  return t || "Bangladesh employer";
+}
+function cleanTitle(rawTitle: string): string {
+  return decodeEntities(rawTitle || "")
+    .replace(/[←-⇿⌀-➿⬀-⯿️❤☀-⛿]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function fetchProxiedDoc(url: string, mime: "text/html" | "text/xml", label: string, signal?: AbortSignal): Promise<Document> {
+  const res = await fetch(proxied(url), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
+  const text = await res.text();
+  const doc = new DOMParser().parseFromString(text, mime);
+  if (doc.querySelector("parsererror")) throw new Error(`${label}: bad document`);
+  return doc;
+}
+const txt = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+
+/* ---------------- BD Jobs Careers (WordPress REST, via proxy) ---------------- */
+type WPPost = {
+  id: number; link: string; date?: string;
+  title?: { rendered?: string };
+  excerpt?: { rendered?: string };
+  jetpack_featured_media_url?: string;
+  _embedded?: {
+    "wp:featuredmedia"?: Array<{ source_url?: string }>;
+    "wp:term"?: Array<Array<{ name?: string; taxonomy?: string }>>;
+  };
+};
+
+function mapWPPost(p: WPPost, source: string): Job {
+  const rawTitle = p.title?.rendered ?? "";
+  const title = cleanTitle(rawTitle) || "Job circular";
+  const company = circularCompany(rawTitle);
+  const terms = (p._embedded?.["wp:term"] ?? []).flat().map((t) => t?.name ?? "").filter(Boolean);
+  const excerpt = clean(p.excerpt?.rendered ?? "");
+  const text = `${title} ${company} ${terms.join(" ")} ${excerpt}`;
+  const loc = bdCity(`${terms.join(" ")} ${title} ${excerpt}`);
+  const img = p._embedded?.["wp:featuredmedia"]?.[0]?.source_url || p.jetpack_featured_media_url;
+  return {
+    id: `${source}-${p.id}`,
+    title,
+    company,
+    location: loc,
+    region: inferRegion(`${loc} Bangladesh`),
+    category: detectCategory(text),
+    tech_tags: mergeTags(terms.filter((t) => !/jobs?$|epaper|newspaper|today|prothom|pratidin|all jobs/i.test(t)), detectTechTags(text)),
+    salary: "Not disclosed",
+    posted: p.date ? timeAgo(p.date) : "Recent",
+    ts: toTs(p.date),
+    workMode: detectWorkMode(text) || "Onsite",
+    source,
+    apply_link: p.link,
+    logo: img && /^https?:\/\//.test(img) ? img : undefined,
+    snippet: excerpt || `${company} job circular published on ${source}. Open the posting for the full circular and how to apply.`
+  } as Job;
+}
+
+async function fetchBDJobsCareers(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const base = "https://bdjobscareers.com/wp-json/wp/v2/posts?per_page=30&_embed=1";
+  const url = query.trim() ? `${base}&search=${encodeURIComponent(query.trim())}` : base;
+  const res = await fetch(proxied(url), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`BD Jobs Careers: HTTP ${res.status}`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("BD Jobs Careers: unexpected response");
+  const items = (data as WPPost[]).filter((p) => p && p.id && p.link);
+  return applyQueryFilter(items.map((p) => mapWPPost(p, "BD Jobs Careers")), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- BD-Career (circular cards, via proxy) ---------------- */
+const BDCAREER_CATS = ["company-jobs", "bank-jobs", "ngo-jobs", "government-jobs"];
+
+function mapBDCareerCard(card: Element): Job | null {
+  const link = card.querySelector<HTMLAnchorElement>("a.bdc-card__thumb[href], a.bdc-card__title[href], a[href*='job-circular'], a[href]");
+  const href = link?.getAttribute("href") || "";
+  if (!href || !/^https?:\/\//.test(href) || /\/category\//.test(href)) return null;
+  const rawTitle = txt(card.querySelector(".bdc-card__title")) || link?.getAttribute("title") || txt(link);
+  if (!rawTitle) return null;
+  const title = cleanTitle(rawTitle);
+  const company = circularCompany(rawTitle);
+  const cat = txt(card.querySelector(".bdc-card__cat"));
+  const meta = txt(card.querySelector(".bdc-card__meta"));
+  const img = card.querySelector<HTMLImageElement>(".bdc-card__thumb img, img")?.getAttribute("src") || undefined;
+  const text = `${title} ${company} ${cat}`;
+  const loc = bdCity(text);
+  return {
+    id: `bdcareer-${href.replace(/\W+/g, "-").slice(-60)}`,
+    title: title || "Job circular",
+    company,
+    location: loc,
+    region: inferRegion(`${loc} Bangladesh`),
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: "Not disclosed",
+    posted: meta && toTs(meta) ? timeAgo(new Date(toTs(meta)).toISOString()) : "Recent",
+    ts: toTs(meta),
+    workMode: "Onsite",
+    source: "BD-Career",
+    apply_link: href,
+    logo: img && /^https?:\/\//.test(img) ? img : undefined,
+    snippet: `${company} job circular${cat ? ` · ${cat}` : ""}. Open the posting on BD-Career for the full circular and how to apply.`
+  } as Job;
+}
+
+async function fetchBDCareer(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const settled = await Promise.allSettled(
+    BDCAREER_CATS.map((c) => fetchProxiedDoc(`https://bd-career.com/category/${c}/`, "text/html", "BD-Career", signal))
+  );
+  if (settled.every((s) => s.status === "rejected")) throw new Error("BD-Career: all categories failed");
+  const out: Job[] = [];
+  const seen = new Set<string>();
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    for (const card of Array.from(s.value.querySelectorAll(".bdc-card"))) {
+      const job = mapBDCareerCard(card);
+      if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
+    }
+  }
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- job.com.bd (listing cards, via proxy) ---------------- */
+function mapJobComBDCard(card: Element): Job | null {
+  const a = card.querySelector<HTMLAnchorElement>("a[href*='jobs/details']");
+  const href = a?.getAttribute("href") || "";
+  const id = href.match(/[?&]i=(\d+)/)?.[1];
+  if (!id) return null;
+  const title = txt(card.querySelector(".job-title")) || txt(a);
+  if (!title) return null;
+  const company = txt(card.querySelector(".company-name")) || "Unknown";
+  const info = txt(card.querySelector(".job-info")) || txt(card.querySelector(".job-details"));
+  const type = txt(card.querySelector(".job-type-badge"));
+  const whole = `${title} ${company} ${info} ${type}`;
+  const loc = bdCity(`${info} ${whole}`);
+  return {
+    id: `jobcombd-${id}`,
+    title,
+    company,
+    location: loc,
+    region: inferRegion(`${loc} Bangladesh`),
+    category: detectCategory(whole),
+    tech_tags: detectTechTags(whole).slice(0, 8),
+    salary: parseSalary(info) || "Not disclosed",
+    posted: "Recent",
+    ts: 0,
+    workMode: detectWorkMode(whole) || "Onsite",
+    source: "job.com.bd",
+    apply_link: `https://job.com.bd/jobs/details/?i=${id}`,
+    snippet: `${type ? type + ". " : ""}${info || `Open role at ${company}`}`.trim().slice(0, 400)
+  } as Job;
+}
+
+async function fetchJobComBD(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const doc = await fetchProxiedDoc("https://job.com.bd/jobs/", "text/html", "job.com.bd", signal);
+  const cards = Array.from(doc.querySelectorAll(".job-card"));
+  if (cards.length === 0) throw new Error("job.com.bd: no cards");
+  const seen = new Set<string>();
+  const out: Job[] = [];
+  for (const card of cards) {
+    const job = mapJobComBDCard(card);
+    if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
+  }
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- Chakrie (listing cards, via proxy) ---------------- */
+function mapChakrieCard(card: Element): Job | null {
+  const a = card.querySelector<HTMLAnchorElement>("a[href*='/job/']");
+  let href = a?.getAttribute("href") || "";
+  if (href && !/^https?:\/\//.test(href)) href = `https://chakrie.com${href.startsWith("/") ? "" : "/"}${href}`;
+  if (!href) return null;
+  const title = txt(card.querySelector(".job-result-card__title")) || txt(a);
+  if (!title) return null;
+  const company = txt(card.querySelector(".job-result-card__company")) || "Unknown";
+  const loc = txt(card.querySelector(".job-result-card__location")) || "Bangladesh";
+  const meta = txt(card.querySelector(".job-result-card__meta"));
+  const img = card.querySelector<HTMLImageElement>("img")?.getAttribute("src") || undefined;
+  const whole = `${title} ${company} ${loc} ${meta}`;
+  return {
+    id: `chakrie-${href.split("/").filter(Boolean).pop() || title}`,
+    title: cleanTitle(title),
+    company,
+    location: loc || "Bangladesh",
+    region: inferRegion(`${loc} Bangladesh ${whole}`),
+    category: detectCategory(whole),
+    tech_tags: detectTechTags(whole).slice(0, 8),
+    salary: parseSalary(meta) || "Not disclosed",
+    posted: "Recent",
+    ts: 0,
+    workMode: detectWorkMode(`${loc} ${whole}`) || "Onsite",
+    source: "Chakrie",
+    apply_link: href,
+    logo: img && /^https?:\/\//.test(img) ? img : img ? `https://chakrie.com${img}` : undefined,
+    snippet: `${meta ? meta + ". " : ""}Open role at ${company}${loc ? ` — ${loc}` : ""}. Open on Chakrie to apply.`.trim()
+  } as Job;
+}
+
+async function fetchChakrie(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const url = query.trim() ? `https://chakrie.com/jobs/?q=${encodeURIComponent(query.trim())}` : "https://chakrie.com/jobs/";
+  const doc = await fetchProxiedDoc(url, "text/html", "Chakrie", signal);
+  const cards = Array.from(doc.querySelectorAll(".job-result-card"));
+  if (cards.length === 0) throw new Error("Chakrie: no cards");
+  const seen = new Set<string>();
+  const out: Job[] = [];
+  for (const card of cards) {
+    const job = mapChakrieCard(card);
+    if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
+  }
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- MyJobs (homepage featured roles, via proxy) ---------------- */
+async function fetchMyJobs(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const doc = await fetchProxiedDoc("https://myjobs.com.bd/", "text/html", "MyJobs", signal);
+  const anchors = Array.from(doc.querySelectorAll<HTMLAnchorElement>("a[href*='/job-details/']"));
+  const seen = new Set<string>();
+  const out: Job[] = [];
+  for (const a of anchors) {
+    const hrefRaw = a.getAttribute("href") || "";
+    const m = hrefRaw.match(/\/job-details\/(\d+)\/([a-z0-9-]+)/i);
+    if (!m) continue;
+    const id = m[1];
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const slugTitle = m[2].replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const title = txt(a) && txt(a).length > 3 ? txt(a) : slugTitle;
+    const href = /^https?:\/\//.test(hrefRaw) ? hrefRaw : `https://myjobs.com.bd${hrefRaw.startsWith("/") ? "" : "/"}${hrefRaw}`;
+    const whole = `${title}`;
+    out.push({
+      id: `myjobs-${id}`,
+      title,
+      company: "Via MyJobs",
+      location: "Bangladesh",
+      region: "South Asia",
+      category: detectCategory(whole),
+      tech_tags: detectTechTags(whole).slice(0, 8),
+      salary: "Not disclosed",
+      posted: "Recent",
+      ts: 0,
+      workMode: detectWorkMode(whole) || "Onsite",
+      source: "MyJobs",
+      apply_link: href,
+      snippet: `${title} — listed on MyJobs Bangladesh. Open the posting for company details and how to apply.`
+    } as Job);
+  }
+  if (out.length === 0) throw new Error("MyJobs: no roles found");
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company}`, query).slice(0, 40);
+}
+
 /* ---------------- HN Who's Hiring ---------------- */
 type HNComment = {
   id: number; text?: string | null; author?: string;
@@ -951,6 +1227,11 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
   { name: "bdjobs", fn: fetchBDJobs },
   { name: "Skill Jobs", fn: fetchSkillJobs },
   { name: "Shomvob", fn: fetchShomvob },
+  { name: "job.com.bd", fn: fetchJobComBD },
+  { name: "Chakrie", fn: fetchChakrie },
+  { name: "BD Jobs Careers", fn: fetchBDJobsCareers },
+  { name: "BD-Career", fn: fetchBDCareer },
+  { name: "MyJobs", fn: fetchMyJobs },
   { name: "The Muse", fn: fetchMuse },
   { name: "Greenhouse", fn: fetchGreenhouse },
   { name: "Ashby", fn: fetchAshby },

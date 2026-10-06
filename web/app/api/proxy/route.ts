@@ -7,7 +7,18 @@ const ALLOWED_HOSTS = new Set([
   "www.weworkremotely.com",
   "www.linkedin.com",
   "linkedin.com",
-  "studio.skill.jobs"
+  "studio.skill.jobs",
+  // Bangladesh portals read as HTML/JSON (no CORS)
+  "bdjobscareers.com",
+  "www.bdjobscareers.com",
+  "bd-career.com",
+  "www.bd-career.com",
+  "job.com.bd",
+  "www.job.com.bd",
+  "chakrie.com",
+  "www.chakrie.com",
+  "myjobs.com.bd",
+  "www.myjobs.com.bd"
 ]);
 
 export async function GET(req: Request) {
