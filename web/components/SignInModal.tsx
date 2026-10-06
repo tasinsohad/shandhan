@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../lib/auth";
 import { LogoMark } from "./Logo";
@@ -13,6 +14,7 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   if (!open) return null;
 
@@ -22,6 +24,7 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
     e.preventDefault();
     if (!email.includes("@")) { setError("Enter a valid email."); return; }
     if (cloud && password.length < 6) { setError("Password must be at least 6 characters."); return; }
+    if (mode === "up" && !agreed) { setError("Please agree to the Terms of Use and Privacy Policy to continue."); return; }
     setBusy(true); setError(null);
     const res = mode === "up" ? await signUp(email, password) : await signIn(email, password);
     setBusy(false);
@@ -91,6 +94,23 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
                 className="focus-ring mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-[14px] text-ink outline-none transition-colors placeholder:text-faint focus:border-brand"
               />
             </div>
+          )}
+
+          {mode === "up" && (
+            <label className="flex items-start gap-2 text-[12.5px] leading-5 text-muted">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="focus-ring mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-brand"
+              />
+              <span>
+                I agree to the{" "}
+                <Link href="/terms" target="_blank" className="font-semibold text-brand-ink hover:underline">Terms of Use</Link>{" "}
+                and{" "}
+                <Link href="/privacy" target="_blank" className="font-semibold text-brand-ink hover:underline">Privacy Policy</Link>.
+              </span>
+            </label>
           )}
 
           {error && (

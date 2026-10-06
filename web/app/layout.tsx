@@ -21,7 +21,7 @@ const bengali = Noto_Sans_Bengali({
 export const metadata: Metadata = {
   title: "Sandhan (সন্ধান) — Find your next role across the web",
   description:
-    "Sandhan — Bengali for “the search” — scans a dozen free public job boards at once (LinkedIn, bdjobs, Greenhouse, Ashby, Lever, The Muse, Arbeitnow, Remotive, RemoteOK, Jobicy, Himalayas, We Work Remotely, Hacker News) straight from your browser. Filter by remote/onsite/hybrid. No account needed.",
+    "Sandhan — Bengali for “the search” — scans many free public job boards at once, from Bangladesh to fully remote, straight from your browser. Filter by remote, onsite, or hybrid. No account needed to look.",
   icons: { icon: "/favicon.svg" }
 };
 

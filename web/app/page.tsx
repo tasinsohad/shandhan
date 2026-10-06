@@ -493,6 +493,8 @@ function Footer() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted sm:ml-auto">
+            <Link href="/privacy" className="transition-colors hover:text-ink">Privacy</Link>
+            <Link href="/terms" className="transition-colors hover:text-ink">Terms</Link>
             <DeveloperMark />
           </div>
         </div>

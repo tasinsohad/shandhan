@@ -5,8 +5,6 @@ const ALLOWED_HOSTS = new Set([
   "himalayas.app",
   "weworkremotely.com",
   "www.weworkremotely.com",
-  "www.linkedin.com",
-  "linkedin.com",
   "studio.skill.jobs",
   // Bangladesh portals read as HTML/JSON (no CORS)
   "bdjobscareers.com",

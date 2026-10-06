@@ -14,9 +14,9 @@ export type SourceStatus = {
 };
 
 export const SOURCE_NAMES = [
-  "bdjobs", "Skill Jobs", "Shomvob", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
+  "bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
   "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
-  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "LinkedIn", "HN Hiring"
+  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring"
 ] as const;
 
 function decodeEntities(s: string): string {
@@ -528,55 +528,6 @@ async function fetchLever(query: string, signal?: AbortSignal): Promise<Job[]> {
   return out.sort((a, b) => b.ts - a.ts).slice(0, 150);
 }
 
-/* ---------------- LinkedIn (guest job search, via proxy) ---------------- */
-// Uses LinkedIn's unauthenticated "guest" endpoint, read through the proxy
-// (no CORS). Note: this is against LinkedIn's ToS and is frequently rate-limited
-// or blocked from datacenter IPs — it degrades gracefully to "unavailable".
-async function fetchLinkedIn(query: string, signal?: AbortSignal): Promise<Job[]> {
-  const kw = query.trim();
-  const upstream =
-    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search` +
-    `?keywords=${encodeURIComponent(kw || "")}&location=${encodeURIComponent("Worldwide")}&start=0`;
-  const res = await fetch(proxied(upstream), { cache: "no-store", signal });
-  if (!res.ok) throw new Error(`LinkedIn: HTTP ${res.status}`);
-  const html = await res.text();
-  if (!html || !html.includes("base-search-card")) throw new Error("LinkedIn: no results (rate-limited)");
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const cards = Array.from(doc.querySelectorAll(".base-card, .base-search-card"));
-  const txt = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-  const mapped: Job[] = [];
-  const seen = new Set<string>();
-  for (const card of cards) {
-    const title = txt(card.querySelector(".base-search-card__title"));
-    const company = txt(card.querySelector(".base-search-card__subtitle"));
-    const location = txt(card.querySelector(".job-search-card__location")) || "—";
-    const linkEl = card.querySelector("a.base-card__full-link, a.base-search-card__title-link, a[href*='/jobs/view/']");
-    let link = linkEl?.getAttribute("href") || "";
-    link = link.split("?")[0];
-    const when = card.querySelector("time")?.getAttribute("datetime") || "";
-    if (!title || !link || seen.has(link)) continue;
-    seen.add(link);
-    const text = `${title} ${company} ${location}`;
-    mapped.push({
-      id: `linkedin-${link}`,
-      title,
-      company: company || "Company on LinkedIn",
-      location,
-      region: inferRegion(`${location} ${text}`),
-      category: detectCategory(text),
-      tech_tags: detectTechTags(text).slice(0, 8),
-      salary: "Not disclosed",
-      posted: when ? timeAgo(when) : "Recent",
-      ts: toTs(when),
-      workMode: detectWorkMode(`${location} ${title}`),
-      source: "LinkedIn",
-      apply_link: link,
-      snippet: `${title}${company ? " at " + company : ""}${location && location !== "—" ? " — " + location : ""}. Open on LinkedIn for the full description and to apply.`
-    });
-  }
-  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company}`, query).slice(0, 60);
-}
-
 /* ---------------- Himalayas (remote, via proxy) ---------------- */
 type HimalayasItem = {
   title: string; excerpt?: string; companyName?: string; companyLogo?: string; description?: string;
@@ -754,59 +705,6 @@ async function fetchSkillJobs(query: string, signal?: AbortSignal): Promise<Job[
   if (data?.error) throw new Error(`Skill Jobs: ${data.error}`);
   const items: SkillJob[] = (data?.results ?? []).filter((j: SkillJob) => j && j.slug);
   return applyQueryFilter(items.map(mapSkillJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
-}
-
-/* ---------------- Shomvob (Bangladesh — Supabase guest RPC, CORS-ok) ---------------- */
-// Public guest job-listing RPC + public anon key (the same ones shomvob.com's
-// own frontend uses). Supabase REST sends CORS `*`, so it's called directly.
-const SHOMVOB_RPC = "https://iuazegsorvopdfkveycu.supabase.co/rest/v1/rpc/custom_job_listing_guest";
-const SHOMVOB_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQyNDkxMTc4LCJleHAiOjE5NTgwNjcxNzh9.Oz-apWdllp2W8JlB4oGG0mF5QJnrN4vDOzk6BkJlSH4";
-
-type ShomvobJob = {
-  id: number; job_title?: string; company_name?: string; company_logo?: string; salary_range?: string;
-  job_locations_en?: string; job_locations?: string; location_type?: string;
-  job_live_at?: string; application_deadline?: string; job_type?: number;
-};
-
-function mapShomvob(j: ShomvobJob): Job {
-  const loc = j.job_locations_en || j.job_locations || "Bangladesh";
-  const salary = j.salary_range && j.salary_range.trim() && !/^(--|n\/a)$/i.test(j.salary_range)
-    ? j.salary_range.replace(/tk\.?\s*/i, "৳")
-    : "Not disclosed";
-  const text = `${j.job_title ?? ""} ${j.company_name ?? ""} ${loc}`;
-  return {
-    id: `shomvob-${j.id}`,
-    title: j.job_title || "Untitled role",
-    company: j.company_name || "Unknown",
-    location: loc,
-    region: inferRegion(`${loc} Bangladesh`),
-    category: detectCategory(text),
-    tech_tags: detectTechTags(text).slice(0, 8),
-    salary,
-    posted: j.job_live_at ? timeAgo(j.job_live_at) : "Recent",
-    ts: toTs(j.job_live_at),
-    workMode: detectWorkMode(`${j.location_type ?? ""} ${text}`) || "Onsite",
-    source: "Shomvob",
-    apply_link: "https://shomvob.com",
-    logo: j.company_logo && /^https?:\/\//.test(j.company_logo) ? j.company_logo : undefined,
-    snippet: `${loc} · Bangladesh.${j.application_deadline ? ` Deadline: ${j.application_deadline}.` : ""} View and apply on Shomvob.`
-  } as Job;
-}
-
-async function fetchShomvob(query: string, signal?: AbortSignal): Promise<Job[]> {
-  const res = await fetch(SHOMVOB_RPC, {
-    method: "POST",
-    headers: { apikey: SHOMVOB_KEY, Authorization: `Bearer ${SHOMVOB_KEY}`, "Content-Type": "application/json" },
-    body: "{}",
-    cache: "no-store",
-    signal
-  });
-  if (!res.ok) throw new Error(`Shomvob: HTTP ${res.status}`);
-  const data = await res.json();
-  if (!Array.isArray(data)) throw new Error("Shomvob: unexpected response");
-  const items = (data as ShomvobJob[]).filter((j) => j && j.id && j.job_title);
-  return applyQueryFilter(items.map(mapShomvob), (j) => `${j.title} ${j.company} ${j.location}`, query).slice(0, 120);
 }
 
 /* ---------------- Shared helpers for Bangladesh HTML/REST portals ---------------- */
@@ -1242,7 +1140,6 @@ async function fetchBDJobs(query: string, signal?: AbortSignal, onlySeeds?: stri
 const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, signal?: AbortSignal) => Promise<Job[]> }> = [
   { name: "bdjobs", fn: fetchBDJobs },
   { name: "Skill Jobs", fn: fetchSkillJobs },
-  { name: "Shomvob", fn: fetchShomvob },
   { name: "job.com.bd", fn: fetchJobComBD },
   { name: "Chakrie", fn: fetchChakrie },
   { name: "BD Jobs Careers", fn: fetchBDJobsCareers },
@@ -1258,7 +1155,6 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
   { name: "Jobicy", fn: fetchJobicy },
   { name: "Himalayas", fn: fetchHimalayas },
   { name: "We Work Remotely", fn: fetchWWR },
-  { name: "LinkedIn", fn: fetchLinkedIn },
   { name: "HN Hiring", fn: fetchHackerNews }
 ];
 

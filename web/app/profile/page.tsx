@@ -8,8 +8,10 @@ import {
   type Profile, type ExpLevel
 } from "../../lib/profile";
 import type { WorkMode } from "../../lib/parse";
+import { useSavedJobs } from "../../lib/store";
+import { supabase } from "../../lib/supabase";
 import { LogoMark } from "../../components/Logo";
-import { ArrowLeftIcon, XIcon, CheckIcon, SpinnerIcon } from "../../components/icons";
+import { ArrowLeftIcon, XIcon, CheckIcon, SpinnerIcon, LogOutIcon } from "../../components/icons";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -92,13 +94,16 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { profile, save, loaded } = useProfile();
+  const { saved } = useSavedJobs();
   const [form, setForm] = useState<Profile>(EMPTY_PROFILE);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // populate the form once the saved profile has loaded, then reveal it —
   // avoids a flash of empty fields while the cloud profile is still loading
@@ -120,6 +125,37 @@ export default function ProfilePage() {
     if (error) { setErr(error); return; }
     setDone(true);
     setTimeout(() => router.push("/"), 700);
+  };
+
+  const exportData = () => {
+    const payload = { exportedAt: new Date().toISOString(), profile: profile ?? form, savedJobs: saved };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "sandhan-my-data.json"; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const deleteData = async () => {
+    setDeleting(true);
+    try {
+      if (user && supabase) {
+        const { data: u } = await supabase.auth.getUser();
+        const uid = u.user?.id;
+        if (uid) {
+          await supabase.from("saved_jobs").delete().eq("user_id", uid);
+          await supabase.from("profiles").delete().eq("user_id", uid);
+        }
+      }
+      try {
+        localStorage.removeItem("jobscout-profile");
+        localStorage.removeItem("jobscout-saved");
+      } catch {}
+      await signOut();
+      router.push("/");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -203,6 +239,54 @@ export default function ProfilePage() {
             </button>
           </div>
         </form>
+        )}
+
+        {ready && (
+          <section className="mt-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+            <h2 className="text-[15px] font-bold text-ink">Your data</h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              Download a copy of your data, or delete it. See our{" "}
+              <Link href="/privacy" className="font-semibold text-brand-ink hover:underline">Privacy Policy</Link>.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={exportData}
+                className="focus-ring inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-[13.5px] font-semibold text-ink transition-colors hover:bg-surface-2"
+              >
+                Export my data
+              </button>
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="focus-ring inline-flex items-center gap-2 rounded-lg border border-danger/30 px-4 py-2 text-[13.5px] font-semibold text-danger transition-colors hover:bg-danger/5"
+                >
+                  Delete my data
+                </button>
+              ) : (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <span className="text-[13px] text-muted">Delete your profile &amp; saved jobs? This can’t be undone.</span>
+                  <button
+                    type="button"
+                    onClick={deleteData}
+                    disabled={deleting}
+                    className="focus-ring inline-flex items-center gap-2 rounded-lg bg-danger px-4 py-2 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                  >
+                    {deleting ? <SpinnerIcon size={15} className="animate-spin" /> : <LogOutIcon size={15} />}
+                    {deleting ? "Deleting…" : "Confirm delete"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="focus-ring rounded-lg px-3 py-2 text-[13.5px] font-medium text-muted transition-colors hover:text-ink"
+                  >
+                    Cancel
+                  </button>
+                </span>
+              )}
+            </div>
+          </section>
         )}
       </main>
     </div>
