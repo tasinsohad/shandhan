@@ -6,6 +6,8 @@ import { searchJobsProgressive, SOURCE_NAMES, type SourceStatus } from "../lib/s
 import type { Job } from "../lib/parse";
 import { queryRelevance } from "../lib/parse";
 import { useSavedJobs } from "../lib/store";
+import { useProfile } from "../lib/profile";
+import { matchJob, type MatchResult } from "../lib/match";
 
 import { Header } from "../components/Header";
 import { Hero } from "../components/Hero";
@@ -24,7 +26,7 @@ const CATEGORIES = ["All", "Software Engineering", "AI & Automation", "Data & An
 const SOURCES = ["All", ...SOURCE_NAMES];
 const WORKMODES = ["All", "Remote", "Hybrid", "Onsite"];
 
-type Sort = "relevance" | "newest";
+type Sort = "relevance" | "newest" | "match";
 
 function countBy(jobs: Job[], key: "region" | "category" | "source" | "workMode"): Record<string, number> {
   const m: Record<string, number> = {};
@@ -79,6 +81,7 @@ function Inner() {
 
   const { saved, toggle, isSaved } = useSavedJobs();
   const { user } = useAuth();
+  const { profile, complete: profileComplete } = useProfile();
   const abortRef = useRef<AbortController | null>(null);
 
   const run = useCallback(async (q: string) => {
@@ -156,16 +159,27 @@ function Inner() {
     return withAll(countBy(s, "source"), s.length);
   }, [base, region, category, mode]);
 
+  // Per-job match scores against the user's profile (only when it's set up).
+  const matchEnabled = Boolean(profileComplete && profile);
+  const matches = useMemo(() => {
+    const m = new Map<string, MatchResult>();
+    if (matchEnabled && profile) for (const j of base) m.set(j.id, matchJob(j, profile));
+    return m;
+  }, [base, matchEnabled, profile]);
+
   const visible = useMemo(() => {
     const out = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j) && mMode(j));
     if (sort === "newest") return [...out].sort((a, b) => b.ts - a.ts);
+    if (sort === "match" && matchEnabled) {
+      return [...out].sort((a, b) => (matches.get(b.id)?.score ?? 0) - (matches.get(a.id)?.score ?? 0) || b.ts - a.ts);
+    }
     // relevance with an active query: title matches first, then newest.
     if (activeQuery && !showSaved) {
       return [...out].sort((a, b) => queryRelevance(a, activeQuery) - queryRelevance(b, activeQuery) || b.ts - a.ts);
     }
     // browse feed: interleave boards for source diversity.
     return showSaved ? out : interleaveBySource(out);
-  }, [base, region, category, source, mode, sort, showSaved, activeQuery]);
+  }, [base, region, category, source, mode, sort, showSaved, activeQuery, matchEnabled, matches]);
 
   const selected = useMemo(
     () => visible.find((j) => j.id === selectedId) ?? visible[0] ?? null,
@@ -308,11 +322,22 @@ function Inner() {
                   onChange={(e) => setSort(e.target.value as Sort)}
                   className="focus-ring cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink outline-none"
                 >
+                  {matchEnabled && <option value="match">Best match</option>}
                   <option value="relevance">Relevance</option>
                   <option value="newest">Newest first</option>
                 </select>
               </label>
             </div>
+
+            {user && !profileComplete && !showSaved && (
+              <Link
+                href="/profile"
+                className="focus-ring mb-3 flex items-center gap-2 rounded-xl border border-brand/25 bg-brand-soft px-4 py-3 text-[13px] font-semibold text-brand-ink transition-colors hover:bg-brand/10"
+              >
+                ✨ Complete your profile to see how well each job matches you — skills, role, location &amp; more.
+                <span className="ml-auto shrink-0">Set up →</span>
+              </Link>
+            )}
 
             {/* Mobile filters */}
             {mobileFilters && (
@@ -371,6 +396,7 @@ function Inner() {
                   <JobCard
                     key={j.id} job={j} active={selected?.id === j.id} saved={isSaved(j.id)}
                     onSelect={() => selectJob(j.id)} onToggleSave={() => toggle(j)} showSave={!!user}
+                    match={matches.get(j.id)}
                   />
                 ))}
 
@@ -387,7 +413,7 @@ function Inner() {
                 {loading && jobs.length === 0 && !allFailed ? (
                   <DetailSkeleton />
                 ) : user ? (
-                  <JobDetail job={selected} saved={selected ? isSaved(selected.id) : false} onToggleSave={() => selected && toggle(selected)} />
+                  <JobDetail job={selected} saved={selected ? isSaved(selected.id) : false} onToggleSave={() => selected && toggle(selected)} match={selected ? matches.get(selected.id) : undefined} />
                 ) : (
                   <LockedDetail job={selected} onCreateAccount={() => setSignInOpen(true)} />
                 )}
@@ -419,7 +445,7 @@ function Inner() {
           <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setSheetOpen(false)} />
           <div className="themed absolute inset-x-0 bottom-0 top-10 animate-sheet-up overflow-hidden rounded-t-2xl border border-line bg-surface shadow-sheet">
             {user ? (
-              <JobDetail job={selected} saved={isSaved(selected.id)} onToggleSave={() => toggle(selected)} onBack={() => setSheetOpen(false)} />
+              <JobDetail job={selected} saved={isSaved(selected.id)} onToggleSave={() => toggle(selected)} onBack={() => setSheetOpen(false)} match={matches.get(selected.id)} />
             ) : (
               <LockedDetail job={selected} onCreateAccount={() => { setSheetOpen(false); setSignInOpen(true); }} onBack={() => setSheetOpen(false)} />
             )}

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useAuth } from "../lib/auth";
 import { Logo } from "./Logo";
 import { BookmarkIcon, SearchIcon } from "./icons";
@@ -43,7 +44,13 @@ export function Header({
         <div className="ml-auto flex items-center gap-2">
           {user ? (
             <>
-              <span className="hidden max-w-[180px] truncate text-[13px] text-muted md:block">{user.email}</span>
+              <Link
+                href="/profile"
+                className="focus-ring hidden rounded-lg px-3 py-2 text-[13.5px] font-semibold text-ink transition-colors hover:bg-surface-2 sm:block"
+              >
+                Profile
+              </Link>
+              <span className="hidden max-w-[160px] truncate text-[13px] text-muted lg:block">{user.email}</span>
               <button
                 onClick={signOut}
                 className="focus-ring rounded-[9px] border border-line px-3.5 py-2 text-[13.5px] font-semibold text-ink transition-colors hover:bg-surface-2"

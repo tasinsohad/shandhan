@@ -1,8 +1,9 @@
 "use client";
 import type { Job } from "../lib/parse";
 import { isNew } from "../lib/parse";
-import { Avatar, NewPill, WorkModeBadge } from "./JobCard";
-import { ArrowLeftIcon, BookmarkFilledIcon, BookmarkIcon, ExternalIcon, LockIcon, MapPinIcon } from "./icons";
+import type { MatchResult } from "../lib/match";
+import { Avatar, MatchChip, NewPill, WorkModeBadge } from "./JobCard";
+import { ArrowLeftIcon, BookmarkFilledIcon, BookmarkIcon, CheckIcon, ExternalIcon, LockIcon, MapPinIcon, XIcon } from "./icons";
 
 function BackBar({ onBack }: { onBack: () => void }) {
   return (
@@ -57,9 +58,9 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 }
 
 export function JobDetail({
-  job, saved, onToggleSave, onBack
+  job, saved, onToggleSave, onBack, match
 }: {
-  job: Job | null; saved: boolean; onToggleSave: () => void; onBack?: () => void;
+  job: Job | null; saved: boolean; onToggleSave: () => void; onBack?: () => void; match?: MatchResult;
 }) {
   if (!job) {
     return (
@@ -115,6 +116,37 @@ export function JobDetail({
           <MetaRow label="Category" value={job.category} />
           <MetaRow label="Source" value={job.source} />
         </dl>
+
+        {match && (
+          <div className="mt-5 rounded-[12px] border border-line bg-bg p-4">
+            <div className="flex items-center gap-2.5">
+              <MatchChip score={match.score} size="md" />
+              <span className="text-[13px] font-bold text-ink">How you match</span>
+            </div>
+            <div className="mt-3.5 grid gap-4 sm:grid-cols-2">
+              <div>
+                <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-success">What fits</div>
+                <ul className="mt-2 space-y-1.5">
+                  {match.matched.length ? match.matched.slice(0, 8).map((m) => (
+                    <li key={m} className="flex items-start gap-1.5 text-[13px] text-ink">
+                      <CheckIcon size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-success" /> {m}
+                    </li>
+                  )) : <li className="text-[13px] text-muted">No direct matches yet.</li>}
+                </ul>
+              </div>
+              <div>
+                <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-faint">Gaps</div>
+                <ul className="mt-2 space-y-1.5">
+                  {match.missing.length ? match.missing.slice(0, 8).map((m) => (
+                    <li key={m} className="flex items-start gap-1.5 text-[13px] text-muted">
+                      <XIcon size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-faint" /> {m}
+                    </li>
+                  )) : <li className="text-[13px] text-muted">Nothing missing — great fit.</li>}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
 
         {job.tech_tags.length > 0 && (
           <div className="mt-5">

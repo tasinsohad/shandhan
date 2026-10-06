@@ -2,7 +2,23 @@
 import { useState } from "react";
 import type { Job, WorkMode } from "../lib/parse";
 import { initials, isNew } from "../lib/parse";
+import { matchBand, type MatchResult } from "../lib/match";
 import { BookmarkFilledIcon, BookmarkIcon } from "./icons";
+
+export function MatchChip({ score, size = "sm" }: { score: number; size?: "sm" | "md" }) {
+  const band = matchBand(score);
+  const cls =
+    band === "high" ? "bg-success-soft text-success"
+    : band === "mid" ? "bg-brand-soft text-brand-ink"
+    : "bg-surface-2 text-muted";
+  const pad = size === "md" ? "px-2.5 py-1 text-[12.5px]" : "px-2 py-[3px] text-[11.5px]";
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-md font-bold ${cls} ${pad}`}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
+      {score}% match
+    </span>
+  );
+}
 
 /** Neutral grey chip for every work mode — colour is reserved for "New" (blue) and pay (green). */
 export function WorkModeBadge({ mode, size = "sm" }: { mode: WorkMode; size?: "sm" | "md" }) {
@@ -55,9 +71,9 @@ function Chip({ children, tone = "default" }: { children: React.ReactNode; tone?
 }
 
 export function JobCard({
-  job, active, saved, onSelect, onToggleSave, showSave = true
+  job, active, saved, onSelect, onToggleSave, showSave = true, match
 }: {
-  job: Job; active: boolean; saved: boolean; onSelect: () => void; onToggleSave: () => void; showSave?: boolean;
+  job: Job; active: boolean; saved: boolean; onSelect: () => void; onToggleSave: () => void; showSave?: boolean; match?: MatchResult;
 }) {
   const fresh = isNew(job.ts);
   return (
@@ -96,6 +112,7 @@ export function JobCard({
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {match && <MatchChip score={match.score} />}
             {fresh && <NewPill />}
             {job.salary !== "Not disclosed" && <Chip tone="pay">{job.salary}</Chip>}
             <WorkModeBadge mode={job.workMode} />

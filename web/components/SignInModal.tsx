@@ -1,10 +1,12 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "../lib/auth";
 import { LogoMark } from "./Logo";
 import { SpinnerIcon, XIcon } from "./icons";
 
 export function SignInModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
   const { signIn, signUp, cloud } = useAuth();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
@@ -25,6 +27,8 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
     setBusy(false);
     if (res.error) { setError(res.error); return; }
     close();
+    // new accounts go straight to profile setup so match scores work
+    if (mode === "up") router.push("/profile");
   };
 
   return (
