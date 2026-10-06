@@ -2,28 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---- Design tokens (RGB channel triplets for Tailwind alpha support) ---- */
+/* ---- Design tokens (RGB channel triplets for Tailwind alpha support) ----
+ * Modern / minimal: near-monochrome ink on white, one blue accent,
+ * green reserved for salary/success. */
 :root {
-  --bg: 246 246 251;
-  --surface: 255 255 255;
-  --surface-2: 237 238 246;
-  --ink: 32 35 59;
-  --muted: 95 100 132;
-  --faint: 154 160 189;
-  --line: 228 230 240;
+  --bg: 247 248 250;            /* #F7F8FA page ground */
+  --surface: 255 255 255;       /* cards, panes, inputs */
+  --surface-2: 243 244 246;     /* chips, hovers, selected filter */
+  --ink: 10 10 11;              /* #0A0A0B text, logo tile, dark buttons */
+  --muted: 107 114 128;         /* #6B7280 secondary text */
+  --faint: 154 160 170;         /* #9AA0AA labels, placeholders */
+  --line: 232 234 238;          /* hairlines */
 
-  --brand: 124 58 237;          /* violet-600 — white text ok (5.7:1) */
-  --brand-hover: 109 40 217;    /* violet-700 */
-  --brand-ink: 124 58 237;      /* violet used as text/icon on light */
+  --brand: 37 99 235;           /* #2563EB — white text 5.2:1 */
+  --brand-hover: 29 78 216;     /* #1D4ED8 */
+  --brand-ink: 37 99 235;
   --brand-contrast: 255 255 255;
+  --brand-soft: 238 242 255;    /* #EEF2FF "New" pill ground */
 
-  --accent: 180 83 9;           /* amber-700 — "new/hot" on light */
-  --accent-ink: 180 83 9;
+  --accent: 37 99 235;          /* "new" uses the brand blue */
+  --accent-ink: 37 99 235;
 
-  --success: 21 128 61;
+  --success: 4 120 87;          /* #047857 */
+  --success-soft: 236 253 245;  /* #ECFDF5 */
   --danger: 185 28 28;
 
-  --shadow: 15 23 42;
+  --shadow: 10 10 11;
   color-scheme: light;
 }
 
@@ -67,33 +71,9 @@ a { color: inherit; }
 /* Focus ring, consistent across controls */
 .focus-ring:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--brand-ink) / 0.6);
+  box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--brand) / 0.55);
   border-radius: 8px;
 }
-
-/* ---- Animated hero background ---- */
-.hero-grad {
-  background:
-    radial-gradient(1200px 400px at 85% -10%, rgba(255,255,255,0.18), transparent 60%),
-    linear-gradient(120deg, #4c1d95 0%, #6d28d9 45%, #8b5cf6 100%);
-  background-size: 100% 100%, 200% 200%;
-  animation: hero-pan 14s ease-in-out infinite alternate;
-}
-@keyframes hero-pan { from { background-position: 0% 0%, 0% 50%; } to { background-position: 0% 0%, 100% 50%; } }
-
-.hero-shape { position: absolute; will-change: transform; pointer-events: none; }
-@keyframes floaty {
-  0%, 100% { transform: translateY(0) rotate(var(--rot, 0deg)); }
-  50% { transform: translateY(-22px) rotate(calc(var(--rot, 0deg) + 10deg)); }
-}
-@keyframes floaty-slow {
-  0%, 100% { transform: translate(0, 0) rotate(var(--rot, 0deg)); }
-  50% { transform: translate(14px, 18px) rotate(calc(var(--rot, 0deg) - 12deg)); }
-}
-@keyframes spin-slow { to { transform: rotate(360deg); } }
-.anim-floaty { animation: floaty 7s ease-in-out infinite; }
-.anim-floaty-slow { animation: floaty-slow 9s ease-in-out infinite; }
-.anim-spin-slow { animation: spin-slow 26s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

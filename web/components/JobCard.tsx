@@ -1,32 +1,38 @@
 "use client";
+import { useState } from "react";
 import type { Job, WorkMode } from "../lib/parse";
-import { avatarColors, initials, isNew } from "../lib/parse";
+import { initials, isNew } from "../lib/parse";
 import { BookmarkFilledIcon, BookmarkIcon } from "./icons";
 
-const MODE_STYLE: Record<Exclude<WorkMode, "">, { cls: string; dot: string }> = {
-  Remote: { cls: "bg-brand/10 text-brand-ink ring-brand/20", dot: "bg-brand" },
-  Hybrid: { cls: "bg-sky-500/12 text-sky-700 ring-sky-500/25", dot: "bg-sky-500" },
-  Onsite: { cls: "bg-amber-500/12 text-amber-700 ring-amber-500/25", dot: "bg-amber-500" }
-};
-
+/** Neutral grey chip for every work mode — colour is reserved for "New" (blue) and pay (green). */
 export function WorkModeBadge({ mode, size = "sm" }: { mode: WorkMode; size?: "sm" | "md" }) {
   if (!mode) return null;
-  const s = MODE_STYLE[mode];
-  const pad = size === "md" ? "px-2.5 py-1 text-[12px]" : "px-2 py-0.5 text-[11px]";
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full font-medium ring-1 ${s.cls} ${pad}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
-      {mode}
-    </span>
-  );
+  const pad = size === "md" ? "px-2.5 py-1 text-[12.5px]" : "px-2 py-[3px] text-[11.5px]";
+  return <span className={`inline-flex items-center rounded-md bg-surface-2 font-medium text-muted ${pad}`}>{mode}</span>;
 }
 
-export function Avatar({ company, size = 40 }: { company: string; size?: number }) {
-  const { bg, fg } = avatarColors(company);
+export function Avatar({ company, logo, size = 40 }: { company: string; logo?: string; size?: number }) {
+  const [ok, setOk] = useState(Boolean(logo));
+  const radius = Math.round(size * 0.23);
+  if (logo && ok) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logo}
+        alt={`${company} logo`}
+        width={size}
+        height={size}
+        loading="lazy"
+        onError={() => setOk(false)}
+        className="shrink-0 bg-white object-contain p-1 ring-1 ring-line"
+        style={{ width: size, height: size, borderRadius: radius }}
+      />
+    );
+  }
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-lg font-bold"
-      style={{ width: size, height: size, background: bg, color: fg, fontSize: size * 0.34 }}
+      className="flex shrink-0 items-center justify-center bg-ink font-bold text-white"
+      style={{ width: size, height: size, borderRadius: radius, fontSize: Math.round(size * 0.33) }}
       aria-hidden
     >
       {initials(company)}
@@ -34,18 +40,18 @@ export function Avatar({ company, size = 40 }: { company: string; size?: number 
   );
 }
 
-function Chip({ children, tone = "default" }: { children: React.ReactNode; tone?: "default" | "new" | "pay" }) {
-  const cls =
-    tone === "new"
-      ? "bg-accent/12 text-accent-ink ring-accent/25"
-      : tone === "pay"
-      ? "bg-success/12 text-success ring-success/25"
-      : "bg-surface-2 text-muted ring-line";
+export function NewPill({ children = "New", size = "sm" }: { children?: React.ReactNode; size?: "sm" | "md" }) {
+  const pad = size === "md" ? "px-2.5 py-1 text-[11.5px]" : "px-2 py-[3px] text-[10.5px]";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${cls}`}>
+    <span className={`inline-flex items-center rounded-full bg-brand-soft font-bold uppercase tracking-[0.04em] text-brand-ink ${pad}`}>
       {children}
     </span>
   );
+}
+
+function Chip({ children, tone = "default" }: { children: React.ReactNode; tone?: "default" | "pay" }) {
+  const cls = tone === "pay" ? "bg-success-soft font-semibold text-success" : "bg-surface-2 font-medium text-muted";
+  return <span className={`inline-flex items-center rounded-md px-2 py-[3px] text-[11.5px] ${cls}`}>{children}</span>;
 }
 
 export function JobCard({
@@ -60,19 +66,17 @@ export function JobCard({
       role="button"
       tabIndex={-1}
       aria-pressed={active}
-      className={`themed group relative cursor-pointer border-b border-line px-4 py-3.5 transition-colors ${
-        active ? "bg-brand/[0.06]" : "hover:bg-surface-2/60"
+      className={`themed group relative cursor-pointer border-b border-line px-4 py-4 transition-colors ${
+        active ? "bg-brand/[0.045]" : "hover:bg-surface-2/60"
       }`}
     >
-      {active && <span className="absolute inset-y-0 left-0 w-[3px] bg-brand" aria-hidden />}
+      {active && <span className="absolute inset-y-0 left-0 w-[3px] rounded-r bg-brand" aria-hidden />}
       <div className="flex gap-3">
-        <Avatar company={job.company} />
+        <Avatar company={job.company} logo={job.logo} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className={`truncate text-[14px] font-semibold ${active ? "text-brand-ink" : "text-ink"}`}>
-                {job.title}
-              </h3>
+              <h3 className="truncate text-[14.5px] font-bold tracking-[-0.01em] text-ink">{job.title}</h3>
               <p className="mt-0.5 truncate text-[12.5px] text-muted">
                 {job.company} · {job.location}
               </p>
@@ -83,7 +87,7 @@ export function JobCard({
                 title={saved ? "Remove from saved" : "Save job"}
                 aria-label={saved ? "Remove from saved" : "Save job"}
                 className={`focus-ring -mr-1 shrink-0 rounded-lg p-1.5 transition-colors ${
-                  saved ? "text-brand-ink" : "text-faint hover:bg-surface-2 hover:text-ink"
+                  saved ? "text-brand-ink" : "text-faint/70 hover:bg-surface-2 hover:text-ink"
                 }`}
               >
                 {saved ? <BookmarkFilledIcon size={17} className="animate-pop-in" /> : <BookmarkIcon size={17} />}
@@ -91,15 +95,15 @@ export function JobCard({
             )}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <WorkModeBadge mode={job.workMode} />
-            {fresh && <Chip tone="new">● New</Chip>}
-            <Chip>{job.source}</Chip>
-            {!fresh && <Chip>{job.posted}</Chip>}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {fresh && <NewPill />}
             {job.salary !== "Not disclosed" && <Chip tone="pay">{job.salary}</Chip>}
+            <WorkModeBadge mode={job.workMode} />
+            {!fresh && <Chip>{job.posted}</Chip>}
             {job.tech_tags.slice(0, 2).map((t) => (
               <Chip key={t}>{t}</Chip>
             ))}
+            <span className="ml-auto pl-1 text-[11px] text-faint">{job.source}</span>
           </div>
         </div>
       </div>

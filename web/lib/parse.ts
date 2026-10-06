@@ -16,6 +16,7 @@ export type Job = {
   source: string;
   apply_link: string;
   snippet: string;
+  logo?: string; // company logo URL when the source provides one
 };
 
 export type WorkMode = "Remote" | "Hybrid" | "Onsite" | "";

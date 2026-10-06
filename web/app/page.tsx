@@ -223,7 +223,7 @@ function Inner() {
       {/* Search zone */}
       {!showSaved ? (
         heroMode ? (
-          <div className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5">
+          <div className="flex-1">
             <Hero
               what={what} where={where} setWhat={setWhat} setWhere={setWhere}
               onSubmit={() => doSearch(what)} loading={loading && !collecting}
@@ -231,8 +231,8 @@ function Inner() {
             />
           </div>
         ) : (
-          <div className="border-b border-line bg-surface/70">
-            <div className="mx-auto max-w-6xl px-4 py-3">
+          <div className="border-b border-line bg-surface">
+            <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6">
               <SearchForm
                 what={what} where={where} setWhat={setWhat} setWhere={setWhere}
                 onSubmit={() => doSearch(what)} loading={loading && !collecting}
@@ -243,8 +243,8 @@ function Inner() {
       ) : (
         <div className="themed border-b border-line bg-surface">
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-4">
-            <BookmarkIcon size={18} className="text-brand-ink" />
-            <h1 className="text-[16px] font-bold text-ink">Saved roles</h1>
+            <BookmarkIcon size={18} className="text-ink" />
+            <h1 className="text-[18px] font-extrabold tracking-[-0.02em] text-ink">Saved roles</h1>
             <span className="text-[13px] text-muted">{saved.length} {saved.length === 1 ? "role" : "roles"}</span>
           </div>
         </div>
@@ -252,17 +252,17 @@ function Inner() {
 
       {/* Source progress */}
       {started && !showSaved && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-4">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
           <SourceBar statuses={statuses} elapsed={elapsed} collecting={collecting} onStop={stop} total={jobs.length} />
         </div>
       )}
 
       {(started || showSaved) && (
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4">
-        <div className="grid gap-4 lg:grid-cols-[232px_minmax(0,1fr)]">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6">
+        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
           {/* Desktop sidebar */}
           <aside className="hidden lg:sticky lg:top-[72px] lg:block lg:self-start">
-            <div className="themed rounded-xl border border-line bg-surface p-3 shadow-card">
+            <div className="pane-scroll themed max-h-[calc(100vh-88px)] overflow-y-auto rounded-[14px] border border-line bg-surface p-3">
               <Filters
                 regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES}
                 region={region} category={category} source={source} mode={mode}
@@ -278,14 +278,14 @@ function Inner() {
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setMobileFilters((v) => !v)}
-                className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-ink shadow-card lg:hidden"
+                className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink lg:hidden"
               >
                 <SlidersIcon size={15} /> Filters
-                {activeChips.length > 0 && <span className="rounded-full bg-brand/15 px-1.5 text-[11px] font-semibold text-brand-ink">{activeChips.length}</span>}
+                {activeChips.length > 0 && <span className="rounded-full bg-ink px-1.5 text-[11px] font-semibold text-white">{activeChips.length}</span>}
               </button>
 
               <span className="text-[13px] text-muted">
-                <span className="font-semibold text-ink">{visible.length.toLocaleString()}</span> {showSaved ? "saved" : "results"}
+                <span className="font-extrabold text-ink">{visible.length.toLocaleString()}</span> {showSaved ? "saved" : "results"}
               </span>
 
               {/* active filter chips */}
@@ -294,7 +294,7 @@ function Inner() {
                   <button
                     key={c.label}
                     onClick={c.clear}
-                    className="focus-ring inline-flex items-center gap-1 rounded-full bg-brand/[0.08] px-2.5 py-1 text-[12px] font-medium text-brand-ink ring-1 ring-brand/15 transition-colors hover:bg-brand/[0.14]"
+                    className="focus-ring inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-ink transition-colors hover:bg-line"
                   >
                     {c.label} <XIcon size={12} />
                   </button>
@@ -316,7 +316,7 @@ function Inner() {
 
             {/* Mobile filters */}
             {mobileFilters && (
-              <div className="themed mb-3 animate-fade-up rounded-xl border border-line bg-surface p-3 shadow-card lg:hidden">
+              <div className="themed mb-3 animate-fade-up rounded-[14px] border border-line bg-surface p-3 lg:hidden">
                 <Filters
                   regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES}
                   region={region} category={category} source={source} mode={mode}
@@ -328,7 +328,7 @@ function Inner() {
             )}
 
             {/* List + detail */}
-            <div className="themed grid overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:grid-cols-[360px_minmax(0,1fr)]">
+            <div className="themed grid overflow-hidden rounded-[14px] border border-line bg-surface lg:grid-cols-[380px_minmax(0,1fr)]">
               {/* List */}
               <div className="pane-scroll max-h-[64vh] overflow-y-auto border-b border-line lg:max-h-[calc(100vh-13rem)] lg:border-b-0 lg:border-r">
                 {loading && jobs.length === 0 && !allFailed && <JobListSkeleton rows={7} />}
@@ -447,7 +447,7 @@ function DeveloperMark() {
           className="h-[22px] w-[22px] rounded-full object-cover ring-1 ring-line"
         />
       ) : (
-        <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-contrast">TS</span>
+        <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-ink text-[10px] font-bold text-white">TS</span>
       )}
       <span>Developed by <span className="font-medium text-ink group-hover:underline">Tasin Sohad</span></span>
     </Link>
@@ -456,13 +456,13 @@ function DeveloperMark() {
 
 function Footer() {
   return (
-    <footer className="themed mt-4 border-t border-line bg-surface">
-      <div className="mx-auto max-w-6xl px-4 py-5">
+    <footer className="themed mt-8 border-t border-line bg-surface">
+      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5">
             <LogoMark size={26} />
             <div className="leading-tight">
-              <div className="text-[13px] font-bold text-ink">Sandhan <span className="font-bengali font-medium text-brand-ink">সন্ধান</span></div>
+              <div className="text-[14px] font-extrabold tracking-[-0.03em] text-ink">Sandhan <span className="font-bengali ml-0.5 text-[12.5px] font-medium tracking-normal text-muted">সন্ধান</span></div>
               <div className="text-[11.5px] text-muted">The search, done for you — Bangladesh &amp; worldwide.</div>
             </div>
           </div>

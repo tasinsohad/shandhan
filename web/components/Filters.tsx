@@ -1,46 +1,50 @@
 "use client";
+import { useState } from "react";
 
 type Counts = Record<string, number>;
+
+const LIMIT = 6; // options shown per group before "Show more"
 
 function FacetGroup({
   title, options, selected, counts, onSelect
 }: {
   title: string; options: string[]; selected: string; counts: Counts; onSelect: (v: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  // Only show "All", the current selection, and options that actually have results.
+  const visible = options.filter((o) => o === "All" || o === selected || (counts[o] ?? 0) > 0);
+  const shown = expanded ? visible : visible.slice(0, LIMIT);
+  const hidden = visible.length - shown.length;
+
   return (
     <div>
-      <div className="px-1 text-[11px] font-semibold uppercase tracking-wide text-faint">{title}</div>
+      <div className="px-2 text-[11px] font-bold uppercase tracking-[0.06em] text-faint">{title}</div>
       <div className="mt-1.5 space-y-0.5">
-        {options.map((opt) => {
+        {shown.map((opt) => {
           const count = counts[opt] ?? 0;
           const isSel = selected === opt;
-          const disabled = !isSel && opt !== "All" && count === 0;
           return (
             <button
               key={opt}
-              disabled={disabled}
               onClick={() => onSelect(opt)}
+              aria-pressed={isSel}
               className={`focus-ring flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors ${
-                isSel
-                  ? "bg-brand/[0.08] font-medium text-brand-ink"
-                  : disabled
-                  ? "cursor-not-allowed text-faint/60"
-                  : "text-muted hover:bg-surface-2 hover:text-ink"
+                isSel ? "bg-surface-2 font-semibold text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"
               }`}
             >
-              <span
-                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                  isSel ? "border-brand" : "border-line"
-                }`}
-                aria-hidden
-              >
-                {isSel && <span className="h-1.5 w-1.5 rounded-full bg-brand" />}
-              </span>
               <span className="min-w-0 flex-1 truncate">{opt}</span>
-              <span className={`tabular-nums text-[11px] ${isSel ? "text-brand-ink" : "text-faint"}`}>{count}</span>
+              <span className={`tabular-nums text-[11.5px] ${isSel ? "text-muted" : "text-faint/80"}`}>{count.toLocaleString()}</span>
             </button>
           );
         })}
+        {(hidden > 0 || expanded) && visible.length > LIMIT && (
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="focus-ring w-full rounded-lg px-2 py-1 text-left text-[12px] font-semibold text-brand-ink hover:bg-surface-2"
+          >
+            {expanded ? "Show less" : `Show ${hidden} more`}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -63,9 +67,9 @@ export function Filters({
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between px-1">
-        <span className="text-[13px] font-semibold text-ink">Filters</span>
+        <span className="px-1 text-[14px] font-bold text-ink">Filters</span>
         {dirty && (
-          <button onClick={onClear} className="focus-ring rounded-md px-1.5 py-0.5 text-[12px] font-medium text-brand-ink hover:bg-brand/[0.08]">
+          <button onClick={onClear} className="focus-ring rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-brand-ink hover:bg-brand-soft">
             Clear all
           </button>
         )}

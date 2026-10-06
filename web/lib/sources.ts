@@ -95,6 +95,7 @@ type RemotiveItem = {
   id: number; title: string; company_name: string;
   candidate_required_location: string; url: string;
   description?: string; publication_date?: string; tags?: string[];
+  company_logo?: string; company_logo_url?: string;
 };
 
 async function fetchRemotive(query: string, signal?: AbortSignal): Promise<Job[]> {
@@ -119,6 +120,7 @@ async function fetchRemotive(query: string, signal?: AbortSignal): Promise<Job[]
       workMode: detectWorkMode(`${j.candidate_required_location} ${text}`) || "Remote",
       source: "Remotive",
       apply_link: j.url,
+      logo: j.company_logo || j.company_logo_url,
       snippet: clean(j.description ?? "")
     } as Job;
   });
@@ -130,6 +132,7 @@ type RemoteOKItem = {
   tags?: string[]; description?: string; location?: string;
   salary_min?: number | null; salary_max?: number | null;
   date?: string; url?: string; apply_url?: string;
+  company_logo?: string; logo?: string;
 };
 
 function remoteokSalary(j: RemoteOKItem): string {
@@ -153,6 +156,8 @@ async function fetchRemoteOK(query: string, signal?: AbortSignal): Promise<Job[]
   );
   return filtered.slice(0, 80).map((j) => {
     const text = `${j.position ?? ""} ${j.company ?? ""} ${(j.tags ?? []).join(" ")} ${clean(j.description ?? "").slice(0, 200)}`;
+    const rawLogo = j.company_logo || j.logo || "";
+    const logo = rawLogo ? (rawLogo.startsWith("http") ? rawLogo : `https://remoteok.com${rawLogo}`) : undefined;
     return {
       id: `remoteok-${j.id ?? j.slug}`,
       title: j.position || "Untitled role",
@@ -167,6 +172,7 @@ async function fetchRemoteOK(query: string, signal?: AbortSignal): Promise<Job[]
       workMode: detectWorkMode(text) || "Remote",
       source: "RemoteOK",
       apply_link: j.apply_url || j.url || `https://remoteok.com/${j.slug ?? ""}`,
+      logo,
       snippet: clean(j.description ?? "")
     } as Job;
   });
@@ -216,6 +222,7 @@ function mapJobicyItem(j: JobicyItem): Job {
     workMode: detectWorkMode(`${loc} ${text} ${(j.jobType ?? []).join(" ")}`) || "Remote",
     source: "Jobicy",
     apply_link: j.url,
+    logo: j.companyLogo,
     snippet: clean(j.jobExcerpt ?? j.jobDescription ?? "")
   } as Job;
 }
@@ -293,6 +300,30 @@ async function fetchMuse(query: string, signal?: AbortSignal): Promise<Job[]> {
 /* ---------------- Greenhouse (curated company boards) ---------------- */
 // Each public board sends CORS `*`. We fan out across a curated set and filter
 // client-side; `content=false` keeps each response light.
+// Real logos for the curated company boards (Greenhouse/Ashby/Lever don't return
+// a logo in their list APIs). Keyed by board slug → company domain; served by a
+// free keyless logo CDN, falling back to initials on error.
+const COMPANY_DOMAINS: Record<string, string> = {
+  // Greenhouse
+  stripe: "stripe.com", anthropic: "anthropic.com", figma: "figma.com", discord: "discord.com",
+  robinhood: "robinhood.com", dropbox: "dropbox.com", airbnb: "airbnb.com", gusto: "gusto.com",
+  brex: "brex.com", twitch: "twitch.tv", pinterest: "pinterest.com", lyft: "lyft.com",
+  flexport: "flexport.com", chime: "chime.com", affirm: "affirm.com", twilio: "twilio.com",
+  gitlab: "gitlab.com", instacart: "instacart.com", asana: "asana.com", coinbase: "coinbase.com",
+  // Ashby
+  openai: "openai.com", ramp: "ramp.com", notion: "notion.so", linear: "linear.app",
+  perplexity: "perplexity.ai", cohere: "cohere.com", elevenlabs: "elevenlabs.io", harvey: "harvey.ai",
+  sierra: "sierra.ai", vanta: "vanta.com", replit: "replit.com", writer: "writer.com",
+  benchling: "benchling.com", baseten: "baseten.co",
+  // Lever
+  palantir: "palantir.com", gopuff: "gopuff.com", spotify: "spotify.com",
+  contentsquare: "contentsquare.com", swile: "swile.co", alloy: "alloy.com"
+};
+function clearbitLogo(slug: string): string | undefined {
+  const d = COMPANY_DOMAINS[slug];
+  return d ? `https://icons.duckduckgo.com/ip3/${d}.ico` : undefined;
+}
+
 const GREENHOUSE: Array<[slug: string, name: string]> = [
   ["stripe", "Stripe"], ["anthropic", "Anthropic"], ["figma", "Figma"],
   ["discord", "Discord"], ["robinhood", "Robinhood"], ["dropbox", "Dropbox"],
@@ -332,6 +363,7 @@ async function fetchGHBoard(slug: string, name: string, signal?: AbortSignal): P
       workMode: detectWorkMode(`${loc} ${j.title}`) || "Onsite",
       source: "Greenhouse",
       apply_link: j.absolute_url,
+      logo: clearbitLogo(slug),
       snippet: `${dept ? dept + ". " : ""}Open role at ${name}${loc && loc !== "—" ? ` — ${loc}` : ""}. Open the posting for the full description and to apply.`
     } as Job;
   });
@@ -399,6 +431,7 @@ async function fetchAshbyBoard(slug: string, name: string, signal?: AbortSignal)
       ts: toTs(j.publishedAt),
       workMode: ashbyWorkMode(j),
       source: "Ashby",
+      logo: clearbitLogo(slug),
       apply_link: j.jobUrl || j.applyUrl || `https://jobs.ashbyhq.com/${slug}/${j.id}`,
       snippet: body || `${dept ? dept + ". " : ""}Open role at ${name}.`
     } as Job;
@@ -464,6 +497,7 @@ async function fetchLeverBoard(slug: string, name: string, signal?: AbortSignal)
       ts: toTs(j.createdAt),
       workMode: leverWorkMode(j),
       source: "Lever",
+      logo: clearbitLogo(slug),
       apply_link: j.hostedUrl || j.applyUrl || `https://jobs.lever.co/${slug}/${j.id}`,
       snippet: body || `${dept ? dept + ". " : ""}Open role at ${name}.`
     } as Job;
@@ -535,7 +569,7 @@ async function fetchLinkedIn(query: string, signal?: AbortSignal): Promise<Job[]
 
 /* ---------------- Himalayas (remote, via proxy) ---------------- */
 type HimalayasItem = {
-  title: string; excerpt?: string; companyName?: string; description?: string;
+  title: string; excerpt?: string; companyName?: string; companyLogo?: string; description?: string;
   minSalary?: number | null; maxSalary?: number | null; currency?: string | null;
   locationRestrictions?: string[]; categories?: string[];
   pubDate?: number | string; applicationLink?: string; guid?: string | number;
@@ -576,6 +610,7 @@ function mapHimalayas(j: HimalayasItem): Job {
     workMode: detectWorkMode(`${loc} ${text}`) || "Remote",
     source: "Himalayas",
     apply_link: j.applicationLink || "https://himalayas.app/jobs",
+    logo: j.companyLogo,
     snippet: body || clean(j.excerpt ?? "")
   } as Job;
 }
@@ -655,7 +690,7 @@ async function fetchWWR(query: string, signal?: AbortSignal): Promise<Job[]> {
 /* ---------------- Skill Jobs (Bangladesh, via proxy) ---------------- */
 type SkillJob = {
   id: number; slug: string; title: string; type?: string;
-  company_info?: { name?: string }; company_name?: string;
+  company_info?: { name?: string; logo?: string }; company_name?: string;
   end_date?: string; location?: string; division?: string;
   min_salary?: number; max_salary?: number; isNegotiable?: boolean;
   level?: string; workplace?: string; no_of_vacancy?: number; created_at?: string;
@@ -678,6 +713,8 @@ function skillSalary(j: SkillJob): string {
 
 function mapSkillJob(j: SkillJob): Job {
   const company = j.company_info?.name || j.company_name || "Unknown";
+  const rawLogo = j.company_info?.logo || "";
+  const logo = rawLogo ? (rawLogo.startsWith("http") ? rawLogo : `https://studio.skill.jobs${rawLogo}`) : undefined;
   const loc = j.location || j.division || "Bangladesh";
   const text = `${j.title} ${company} ${loc} ${j.level ?? ""} ${j.type ?? ""}`;
   const parts = [j.type, j.level, j.workplace].filter(Boolean).join(" · ");
@@ -695,6 +732,7 @@ function mapSkillJob(j: SkillJob): Job {
     workMode: skillWorkMode(j.workplace) || "Onsite",
     source: "Skill Jobs",
     apply_link: `https://skill.jobs/jobs/${j.slug}`,
+    logo,
     snippet: `${parts}${j.no_of_vacancy ? ` · ${j.no_of_vacancy} vacancy` : ""}${j.end_date ? `. Deadline: ${j.end_date}.` : ""}`.trim()
   } as Job;
 }
@@ -716,7 +754,7 @@ const SHOMVOB_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQyNDkxMTc4LCJleHAiOjE5NTgwNjcxNzh9.Oz-apWdllp2W8JlB4oGG0mF5QJnrN4vDOzk6BkJlSH4";
 
 type ShomvobJob = {
-  id: number; job_title?: string; company_name?: string; salary_range?: string;
+  id: number; job_title?: string; company_name?: string; company_logo?: string; salary_range?: string;
   job_locations_en?: string; job_locations?: string; location_type?: string;
   job_live_at?: string; application_deadline?: string; job_type?: number;
 };
@@ -741,6 +779,7 @@ function mapShomvob(j: ShomvobJob): Job {
     workMode: detectWorkMode(`${j.location_type ?? ""} ${text}`) || "Onsite",
     source: "Shomvob",
     apply_link: "https://shomvob.com",
+    logo: j.company_logo && /^https?:\/\//.test(j.company_logo) ? j.company_logo : undefined,
     snippet: `${loc} · Bangladesh.${j.application_deadline ? ` Deadline: ${j.application_deadline}.` : ""} View and apply on Shomvob.`
   } as Job;
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "../../components/Logo";
 import { SOURCE_NAMES } from "../../lib/sources";
-import { ArrowLeftIcon, ExternalIcon } from "../../components/icons";
+import { ArrowLeftIcon, ExternalIcon, MapPinIcon } from "../../components/icons";
 
 /* ----------------------------------------------------------------------------
  * Edit this block to customize the developer page. Empty links are hidden.
@@ -47,13 +47,13 @@ function Avatar() {
         onError={() => setOk(false)}
         onLoad={(e) => { if ((e.target as HTMLImageElement).naturalWidth === 0) setOk(false); }}
         style={{ objectPosition: "50% 45%" }}
-        className="h-32 w-32 rounded-2xl object-cover shadow-pop ring-4 ring-surface sm:h-40 sm:w-40"
+        className="h-32 w-32 rounded-[22px] border-4 border-surface object-cover shadow-pop"
       />
     );
   }
   return (
     <span
-      className="flex h-32 w-32 items-center justify-center rounded-2xl bg-gradient-to-br from-brand to-brand-hover text-[40px] font-bold text-white shadow-pop ring-4 ring-surface sm:h-40 sm:w-40"
+      className="flex h-32 w-32 items-center justify-center rounded-[22px] border-4 border-surface bg-ink text-[40px] font-bold text-white shadow-pop"
       aria-hidden
     >
       {DEV.initials}
@@ -67,14 +67,14 @@ function LinkButton({ href, label, primary }: { href: string; label: string; pri
     <a
       href={href}
       {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-      className={`focus-ring inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-[14px] font-semibold transition-colors ${
+      className={`focus-ring inline-flex items-center gap-2 rounded-[10px] px-[18px] py-2.5 text-[14px] transition-colors ${
         primary
-          ? "bg-brand text-brand-contrast hover:bg-brand-hover"
-          : "border border-line text-ink hover:bg-surface-2"
+          ? "bg-brand font-bold text-brand-contrast hover:bg-brand-hover"
+          : "border border-line font-semibold text-ink hover:bg-surface-2"
       }`}
     >
       {label}
-      {external && <ExternalIcon size={14} />}
+      {external && <ExternalIcon size={13} strokeWidth={2.2} />}
     </a>
   );
 }
@@ -85,37 +85,41 @@ export default function DeveloperPage() {
     <div className="flex min-h-screen flex-col">
       {/* top bar */}
       <header className="themed sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4">
+        <div className="mx-auto flex h-[60px] max-w-[920px] items-center gap-3 px-4 sm:px-7">
           <Link href="/" className="focus-ring flex items-center gap-2.5 rounded-lg">
             <LogoMark size={28} />
-            <span className="text-[17px] font-bold tracking-[-0.02em] text-ink">Sandhan</span>
+            <span className="text-[16px] font-extrabold tracking-[-0.03em] text-ink">Sandhan</span>
           </Link>
           <Link
             href="/"
-            className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2"
+            className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-2"
           >
             <ArrowLeftIcon size={15} /> Back to jobs
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:py-12">
+      <main className="mx-auto w-full max-w-[920px] flex-1 px-4 py-8 sm:px-7 sm:py-9">
         {/* profile hero */}
-        <section className="themed overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-          <div className="h-28 bg-gradient-to-br from-brand/20 via-brand/10 to-transparent sm:h-32" />
-          <div className="px-5 pb-6 sm:px-8">
-            <div className="-mt-16 flex items-end gap-4 sm:-mt-20">
+        <section className="themed overflow-hidden rounded-[18px] border border-line bg-surface">
+          <div className="h-[104px] bg-ink" />
+          <div className="px-5 pb-7 sm:px-8">
+            <div className="-mt-[58px] flex items-end gap-4">
               <Avatar />
             </div>
             <div className="mt-4">
-              <h1 className="text-[24px] font-bold tracking-[-0.01em] text-ink sm:text-[28px]">{DEV.name}</h1>
-              <p className="mt-1 text-[14.5px] font-semibold text-brand-ink">{DEV.title}</p>
+              <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-ink sm:text-[28px]">{DEV.name}</h1>
+              <p className="mt-1 text-[14.5px] font-bold text-brand-ink">{DEV.title}</p>
               {DEV.tagline && <p className="mt-0.5 text-[13.5px] text-muted">{DEV.tagline}</p>}
 
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">
-                {DEV.location && <span>📍 {DEV.location}</span>}
-                {DEV.company && (<><span className="text-faint">·</span><span>{DEV.company}</span></>)}
-                {DEV.education && (<><span className="text-faint">·</span><span>{DEV.education}</span></>)}
+              <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted">
+                {DEV.location && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPinIcon size={14} strokeWidth={2} className="text-faint" /> {DEV.location}
+                  </span>
+                )}
+                {DEV.company && (<><span className="h-[3px] w-[3px] rounded-full bg-faint/60" aria-hidden /><span>{DEV.company}</span></>)}
+                {DEV.education && (<><span className="h-[3px] w-[3px] rounded-full bg-faint/60" aria-hidden /><span>{DEV.education}</span></>)}
               </div>
 
               {DEV.bio && <p className="mt-4 max-w-[62ch] text-pretty text-[14.5px] leading-7 text-ink/90">{DEV.bio}</p>}
@@ -131,13 +135,13 @@ export default function DeveloperPage() {
           </div>
         </section>
 
-        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+        <div className="mt-5 grid gap-5 sm:grid-cols-2">
           {/* skills */}
-          <section className="themed rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
-            <h2 className="text-[12px] font-semibold uppercase tracking-wide text-faint">Works with</h2>
+          <section className="themed rounded-2xl border border-line bg-surface p-6">
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Works with</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {DEV.skills.map((s) => (
-                <span key={s} className="rounded-full bg-brand/[0.08] px-3 py-1 text-[13px] font-medium text-brand-ink ring-1 ring-brand/15">
+                <span key={s} className="rounded-full bg-surface-2 px-3 py-1.5 text-[12.5px] font-medium text-ink">
                   {s}
                 </span>
               ))}
@@ -145,25 +149,25 @@ export default function DeveloperPage() {
           </section>
 
           {/* contact */}
-          <section className="themed rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
-            <h2 className="text-[12px] font-semibold uppercase tracking-wide text-faint">Get in touch</h2>
-            <dl className="mt-3 space-y-2 text-[14px]">
+          <section className="themed rounded-2xl border border-line bg-surface p-6">
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Get in touch</h2>
+            <dl className="mt-3.5 divide-y divide-line text-[13.5px] [&>div]:py-2.5 [&>div:first-child]:pt-0">
               {links.email && (
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted">Email</dt>
-                  <dd><a href={`mailto:${links.email}`} className="font-medium text-brand-ink hover:underline">{links.email}</a></dd>
+                  <dd><a href={`mailto:${links.email}`} className="font-semibold text-brand-ink hover:underline">{links.email}</a></dd>
                 </div>
               )}
               {links.linkedin && (
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted">LinkedIn</dt>
-                  <dd><a href={links.linkedin} target="_blank" rel="noreferrer" className="font-medium text-brand-ink hover:underline">@tasinsohad</a></dd>
+                  <dd><a href={links.linkedin} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink hover:underline">@tasinsohad</a></dd>
                 </div>
               )}
               {links.website && (
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted">Website</dt>
-                  <dd><a href={links.website} target="_blank" rel="noreferrer" className="font-medium text-brand-ink hover:underline">corevibeai.com</a></dd>
+                  <dd><a href={links.website} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink hover:underline">corevibeai.com</a></dd>
                 </div>
               )}
             </dl>
@@ -171,17 +175,17 @@ export default function DeveloperPage() {
         </div>
 
         {/* about Sandhan */}
-        <section className="themed mt-6 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
+        <section className="themed mt-5 rounded-2xl border border-line bg-surface p-6">
           <div className="flex items-start gap-4">
-            <LogoMark size={44} />
+            <LogoMark size={46} />
             <div className="min-w-0">
-              <h2 className="text-[16px] font-bold text-ink">
-                Sandhan <span className="font-bengali font-medium text-brand-ink">সন্ধান</span>
+              <h2 className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">
+                Sandhan <span className="font-bengali text-[15px] font-medium tracking-normal text-brand-ink">সন্ধান</span>
               </h2>
               <p className="mt-1.5 max-w-[66ch] text-pretty text-[14px] leading-6 text-muted">
                 A free, no-account job search that queries {SOURCE_NAMES.length} public boards in parallel — right in your
                 browser — then dedupes and streams the results. Filter by work mode, region, category and source; save
-                roles for later; switch between light and dark.
+                roles for later.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-faint">
                 <span className="font-medium text-muted">{SOURCE_NAMES.length} sources:</span>
@@ -189,14 +193,14 @@ export default function DeveloperPage() {
                   <span key={s}>{s}{i < SOURCE_NAMES.length - 1 ? " ·" : ""}</span>
                 ))}
               </div>
-              <Link href="/" className="focus-ring mt-4 inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-brand-contrast hover:bg-brand-hover">
+              <Link href="/" className="focus-ring mt-4 inline-flex items-center gap-1.5 rounded-[9px] bg-brand px-[18px] py-2.5 text-[13.5px] font-bold text-brand-contrast hover:bg-brand-hover">
                 Open Sandhan
               </Link>
             </div>
           </div>
         </section>
 
-        <div className="mt-8 border-t border-line pt-5 text-center text-[12px] leading-5 text-faint">
+        <div className="mt-7 border-t border-line pt-5 text-center text-[12px] leading-5 text-faint">
           <p>© {new Date().getFullYear()} Sandhan · Developed by <span className="font-medium text-muted">{DEV.name}</span>. All rights reserved.</p>
           <p className="mx-auto mt-1 max-w-[60ch]">
             Sandhan aggregates job listings from public job boards; all listings and trademarks remain the property of their

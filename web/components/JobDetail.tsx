@@ -1,7 +1,7 @@
 "use client";
 import type { Job } from "../lib/parse";
 import { isNew } from "../lib/parse";
-import { Avatar, WorkModeBadge } from "./JobCard";
+import { Avatar, NewPill, WorkModeBadge } from "./JobCard";
 import { ArrowLeftIcon, BookmarkFilledIcon, BookmarkIcon, ExternalIcon, LockIcon, MapPinIcon } from "./icons";
 
 function BackBar({ onBack }: { onBack: () => void }) {
@@ -23,10 +23,10 @@ export function LockedDetail({ job, onCreateAccount, onBack }: { job: Job | null
     <div className="flex h-full flex-col">
       {onBack && <BackBar onBack={onBack} />}
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand-ink">
+        <div className="flex h-14 w-14 items-center justify-center rounded-[14px] bg-surface-2 text-ink">
           <LockIcon size={26} />
         </div>
-        <h2 className="mt-4 text-[18px] font-bold text-ink">Create a free account to open this role</h2>
+        <h2 className="mt-5 text-[20px] font-extrabold tracking-[-0.02em] text-ink">Create a free account to open this role</h2>
         {job && (
           <p className="mt-1.5 text-[13.5px] text-muted">
             <span className="font-semibold text-ink">{job.title}</span> · {job.company}
@@ -37,7 +37,7 @@ export function LockedDetail({ job, onCreateAccount, onBack }: { job: Job | null
         </p>
         <button
           onClick={onCreateAccount}
-          className="focus-ring mt-5 inline-flex items-center justify-center rounded-xl bg-brand px-6 py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover"
+          className="focus-ring mt-6 inline-flex items-center justify-center rounded-[10px] bg-brand px-6 py-3 text-[14.5px] font-bold text-brand-contrast transition-colors hover:bg-brand-hover"
         >
           Create free account
         </button>
@@ -49,9 +49,9 @@ export function LockedDetail({ job, onCreateAccount, onBack }: { job: Job | null
 
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-faint">{label}</dt>
-      <dd className="text-[13px] font-medium text-ink">{value}</dd>
+    <div className="rounded-[10px] bg-bg px-3.5 py-3">
+      <dt className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-faint">{label}</dt>
+      <dd className="mt-1 truncate text-[13.5px] font-semibold text-ink">{value}</dd>
     </div>
   );
 }
@@ -88,32 +88,28 @@ export function JobDetail({
 
       <div className="pane-scroll flex-1 overflow-y-auto p-5 sm:p-6">
         <div className="flex items-start gap-3.5">
-          <Avatar company={job.company} size={52} />
+          <Avatar company={job.company} logo={job.logo} size={54} />
           <div className="min-w-0 flex-1">
-            <h2 className="text-balance text-[20px] font-bold leading-tight tracking-[-0.01em] text-ink">
+            <h2 className="text-balance text-[24px] font-extrabold leading-tight tracking-[-0.03em] text-ink">
               {job.title}
             </h2>
             <p className="mt-1 text-[14px] text-muted">
-              <span className="font-medium text-ink">{job.company}</span> · {job.location}
+              <span className="font-semibold text-ink">{job.company}</span> · {job.location}
             </p>
           </div>
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
           <WorkModeBadge mode={job.workMode} size="md" />
-          {fresh && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2.5 py-1 text-[12px] font-semibold text-accent-ink ring-1 ring-accent/25">
-              ● New today
-            </span>
-          )}
+          {fresh && <NewPill size="md">New today</NewPill>}
           {job.salary !== "Not disclosed" && (
-            <span className="inline-flex items-center rounded-full bg-success/12 px-2.5 py-1 text-[12px] font-semibold text-success ring-1 ring-success/25">
+            <span className="inline-flex items-center rounded-md bg-success-soft px-2.5 py-1 text-[12.5px] font-semibold text-success">
               {job.salary}
             </span>
           )}
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-4 rounded-xl border border-line bg-surface-2/50 p-4 sm:grid-cols-4">
+        <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <MetaRow label="Posted" value={job.posted} />
           <MetaRow label="Region" value={job.region} />
           <MetaRow label="Category" value={job.category} />
@@ -122,10 +118,10 @@ export function JobDetail({
 
         {job.tech_tags.length > 0 && (
           <div className="mt-5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-faint">Skills &amp; stack</div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Skills &amp; stack</div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {job.tech_tags.map((t) => (
-                <span key={t} className="rounded-full bg-brand/[0.08] px-2.5 py-1 text-[12px] font-medium text-brand-ink ring-1 ring-brand/15">
+                <span key={t} className="rounded-[7px] bg-surface-2 px-2.5 py-1 text-[12.5px] font-medium text-ink">
                   {t}
                 </span>
               ))}
@@ -134,8 +130,8 @@ export function JobDetail({
         )}
 
         <div className="mt-5">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-faint">Description</div>
-          <p className="mt-2 max-w-[70ch] text-pretty text-[13.5px] leading-6 text-ink/90">
+          <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">About the role</div>
+          <p className="mt-2 max-w-[70ch] text-pretty text-[14px] leading-7 text-ink/80">
             {job.snippet || "No description preview available for this role. Open the posting to read the full details."}
           </p>
         </div>
@@ -147,21 +143,21 @@ export function JobDetail({
           href={job.apply_link}
           target="_blank"
           rel="noreferrer"
-          className="focus-ring inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover sm:flex-none sm:px-6"
+          className="focus-ring inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2.5 text-[14.5px] font-bold text-brand-contrast transition-colors hover:bg-brand-hover sm:flex-none sm:px-6"
         >
-          Apply now <ExternalIcon size={15} />
+          Apply now <ExternalIcon size={15} strokeWidth={2.2} />
         </a>
         <button
           onClick={onToggleSave}
-          className={`focus-ring inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[14px] font-medium transition-colors ${
-            saved ? "border-brand/30 bg-brand/[0.08] text-brand-ink" : "border-line text-ink hover:bg-surface-2"
+          className={`focus-ring inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 py-2.5 text-[14px] font-semibold transition-colors ${
+            saved ? "border-brand/30 bg-brand-soft text-brand-ink" : "border-line text-ink hover:bg-surface-2"
           }`}
         >
           {saved ? <BookmarkFilledIcon size={16} /> : <BookmarkIcon size={16} />}
           {saved ? "Saved" : "Save"}
         </button>
       </div>
-      <p className="px-4 pb-3 text-[11.5px] text-muted sm:px-6">
+      <p className="px-4 pb-3 text-[11.5px] text-faint sm:px-6">
         From {job.source}. Always verify details on the employer’s page before applying.
       </p>
     </div>

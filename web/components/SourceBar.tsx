@@ -12,7 +12,7 @@ export function SourceBar({
   const pct = Math.round((done / statuses.length) * 100);
 
   return (
-    <div className="themed overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+    <div className="themed overflow-hidden rounded-[14px] border border-line bg-surface">
       <div className="flex items-center gap-3 px-3.5 pt-2.5">
         <span className="text-[12px] font-semibold text-ink">
           {total.toLocaleString()} {total === 1 ? "role" : "roles"}
@@ -34,7 +34,7 @@ export function SourceBar({
       </div>
 
       {/* progress line */}
-      <div className="mx-3.5 mt-2 h-0.5 w-full bg-surface-2">
+      <div className="mx-3.5 mt-2 h-0.5 overflow-hidden rounded-full bg-surface-2">
         <div
           className="h-full bg-brand transition-[width] duration-500 ease-out-quint"
           style={{ width: `${collecting ? Math.max(pct, 88) : pct}%` }}
