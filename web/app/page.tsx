@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AuthProvider, useAuth } from "../lib/auth";
+import { useAuth } from "../lib/auth";
 import { searchJobsProgressive, SOURCE_NAMES, type SourceStatus } from "../lib/sources";
 import type { Job } from "../lib/parse";
 import { queryRelevance } from "../lib/parse";
@@ -516,9 +516,5 @@ function Footer() {
 }
 
 export default function Page() {
-  return (
-    <AuthProvider>
-      <Inner />
-    </AuthProvider>
-  );
+  return <Inner />;
 }

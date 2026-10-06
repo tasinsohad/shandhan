@@ -97,6 +97,7 @@ export default function ProfilePage() {
   const [form, setForm] = useState<Profile>(EMPTY_PROFILE);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const hydrated = useRef(false);
 
   // populate the form once the saved profile has loaded
@@ -111,9 +112,11 @@ export default function ProfilePage() {
 
   const onSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErr(null);
     setBusy(true);
-    await save(form);
+    const { error } = await save(form);
     setBusy(false);
+    if (error) { setErr(error); return; }
     setDone(true);
     setTimeout(() => router.push("/"), 700);
   };
@@ -181,8 +184,12 @@ export default function ProfilePage() {
           </Section>
 
           <div className="sticky bottom-0 flex items-center gap-3 rounded-2xl border border-line bg-surface/90 p-3 backdrop-blur">
-            <span className="text-[12.5px] text-muted">
-              {form.skills.length || form.desiredTitles.length ? "Ready — this powers your match scores." : "Add a few skills to enable match scores."}
+            <span className={`text-[12.5px] ${err ? "font-semibold text-danger" : "text-muted"}`}>
+              {err
+                ? `Couldn’t save to your account: ${err}`
+                : form.skills.length || form.desiredTitles.length
+                  ? "Ready — this powers your match scores."
+                  : "Add a few skills to enable match scores."}
             </span>
             <button disabled={busy || done} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover disabled:opacity-60">
               {busy ? <SpinnerIcon size={15} className="animate-spin" /> : done ? <CheckIcon size={15} /> : null}
