@@ -128,3 +128,23 @@ export const AlertIcon = ({ className, size, strokeWidth }: P) => (
     <path d="M12 10v4M12 17.5v.01" />
   </svg>
 );
+
+export const MenuIcon = ({ className, size, strokeWidth }: P) => (
+  <svg {...base(size, strokeWidth)} className={className}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+export const UserIcon = ({ className, size, strokeWidth }: P) => (
+  <svg {...base(size, strokeWidth)} className={className}>
+    <circle cx="12" cy="8" r="3.75" />
+    <path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6" />
+  </svg>
+);
+
+export const LogOutIcon = ({ className, size, strokeWidth }: P) => (
+  <svg {...base(size, strokeWidth)} className={className}>
+    <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" />
+    <path d="M16 17l5-5-5-5M21 12H9" />
+  </svg>
+);
