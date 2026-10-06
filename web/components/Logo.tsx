@@ -20,8 +20,8 @@ export function LogoMark({ size = 30 }: { size?: number }) {
     >
       <defs>
         <linearGradient id={g} x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#14b8a6" />
-          <stop offset="1" stopColor="#0f766e" />
+          <stop stopColor="#6b71e0" />
+          <stop offset="1" stopColor="#4046c0" />
         </linearGradient>
       </defs>
 
@@ -37,7 +37,7 @@ export function LogoMark({ size = 30 }: { size?: number }) {
       <path d="M24 8.5 29 24 19 24Z" fill="#fbbf24" />
       <path d="M24 39.5 29 24 19 24Z" fill="#ffffff" />
       {/* hub */}
-      <circle cx="24" cy="24" r="3.1" fill="#0f766e" stroke="#ffffff" strokeWidth="1.8" />
+      <circle cx="24" cy="24" r="3.1" fill="#4046c0" stroke="#ffffff" strokeWidth="1.8" />
 
       {/* subtle top highlight for depth */}
       <rect x="1.5" y="1.5" width="45" height="45" rx="12" stroke="#ffffff" strokeOpacity="0.14" />

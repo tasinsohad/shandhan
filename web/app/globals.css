@@ -4,17 +4,17 @@
 
 /* ---- Design tokens (RGB channel triplets for Tailwind alpha support) ---- */
 :root {
-  --bg: 246 247 249;
+  --bg: 246 246 251;
   --surface: 255 255 255;
-  --surface-2: 238 241 245;
-  --ink: 17 21 34;
-  --muted: 91 100 116;
-  --faint: 139 147 162;
-  --line: 228 231 236;
+  --surface-2: 237 238 246;
+  --ink: 32 35 59;
+  --muted: 95 100 132;
+  --faint: 154 160 189;
+  --line: 228 230 240;
 
-  --brand: 15 118 110;          /* teal-700 — solid fills, white text ok */
-  --brand-hover: 17 94 89;      /* teal-800 */
-  --brand-ink: 15 118 110;      /* teal used as text/icon on light */
+  --brand: 80 86 214;           /* vibrant periwinkle-indigo — white text ok (5.8:1) */
+  --brand-hover: 64 70 192;     /* deeper indigo */
+  --brand-ink: 80 86 214;       /* indigo used as text/icon on light */
   --brand-contrast: 255 255 255;
 
   --accent: 180 83 9;           /* amber-700 — "new/hot" on light */
@@ -70,6 +70,30 @@ a { color: inherit; }
   box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--brand-ink) / 0.6);
   border-radius: 8px;
 }
+
+/* ---- Animated hero background ---- */
+.hero-grad {
+  background:
+    radial-gradient(1200px 400px at 85% -10%, rgba(255,255,255,0.18), transparent 60%),
+    linear-gradient(120deg, #2e2a7a 0%, #4349cc 45%, #6165ee 100%);
+  background-size: 100% 100%, 200% 200%;
+  animation: hero-pan 14s ease-in-out infinite alternate;
+}
+@keyframes hero-pan { from { background-position: 0% 0%, 0% 50%; } to { background-position: 0% 0%, 100% 50%; } }
+
+.hero-shape { position: absolute; will-change: transform; pointer-events: none; }
+@keyframes floaty {
+  0%, 100% { transform: translateY(0) rotate(var(--rot, 0deg)); }
+  50% { transform: translateY(-22px) rotate(calc(var(--rot, 0deg) + 10deg)); }
+}
+@keyframes floaty-slow {
+  0%, 100% { transform: translate(0, 0) rotate(var(--rot, 0deg)); }
+  50% { transform: translate(14px, 18px) rotate(calc(var(--rot, 0deg) - 12deg)); }
+}
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+.anim-floaty { animation: floaty 7s ease-in-out infinite; }
+.anim-floaty-slow { animation: floaty-slow 9s ease-in-out infinite; }
+.anim-spin-slow { animation: spin-slow 26s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

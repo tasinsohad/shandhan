@@ -49,9 +49,9 @@ function Chip({ children, tone = "default" }: { children: React.ReactNode; tone?
 }
 
 export function JobCard({
-  job, active, saved, onSelect, onToggleSave
+  job, active, saved, onSelect, onToggleSave, showSave = true
 }: {
-  job: Job; active: boolean; saved: boolean; onSelect: () => void; onToggleSave: () => void;
+  job: Job; active: boolean; saved: boolean; onSelect: () => void; onToggleSave: () => void; showSave?: boolean;
 }) {
   const fresh = isNew(job.ts);
   return (
@@ -77,16 +77,18 @@ export function JobCard({
                 {job.company} · {job.location}
               </p>
             </div>
-            <button
-              onClick={(e) => { e.stopPropagation(); onToggleSave(); }}
-              title={saved ? "Remove from saved" : "Save job"}
-              aria-label={saved ? "Remove from saved" : "Save job"}
-              className={`focus-ring -mr-1 shrink-0 rounded-lg p-1.5 transition-colors ${
-                saved ? "text-brand-ink" : "text-faint hover:bg-surface-2 hover:text-ink"
-              }`}
-            >
-              {saved ? <BookmarkFilledIcon size={17} className="animate-pop-in" /> : <BookmarkIcon size={17} />}
-            </button>
+            {showSave && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onToggleSave(); }}
+                title={saved ? "Remove from saved" : "Save job"}
+                aria-label={saved ? "Remove from saved" : "Save job"}
+                className={`focus-ring -mr-1 shrink-0 rounded-lg p-1.5 transition-colors ${
+                  saved ? "text-brand-ink" : "text-faint hover:bg-surface-2 hover:text-ink"
+                }`}
+              >
+                {saved ? <BookmarkFilledIcon size={17} className="animate-pop-in" /> : <BookmarkIcon size={17} />}
+              </button>
+            )}
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5">

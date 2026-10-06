@@ -1,17 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AuthProvider } from "../lib/auth";
+import { AuthProvider, useAuth } from "../lib/auth";
 import { searchJobsProgressive, SOURCE_NAMES, type SourceStatus } from "../lib/sources";
 import type { Job } from "../lib/parse";
 import { queryRelevance } from "../lib/parse";
 import { useSavedJobs } from "../lib/store";
 
 import { Header } from "../components/Header";
-import { SearchBar } from "../components/SearchBar";
+import { Hero } from "../components/Hero";
+import { SearchForm } from "../components/SearchForm";
 import { Filters } from "../components/Filters";
 import { JobCard } from "../components/JobCard";
-import { JobDetail } from "../components/JobDetail";
+import { JobDetail, LockedDetail } from "../components/JobDetail";
 import { SourceBar } from "../components/SourceBar";
 import { SignInModal } from "../components/SignInModal";
 import { JobListSkeleton, DetailSkeleton } from "../components/Skeletons";
@@ -77,6 +78,7 @@ function Inner() {
   const [mobileFilters, setMobileFilters] = useState(false);
 
   const { saved, toggle, isSaved } = useSavedJobs();
+  const { user } = useAuth();
   const abortRef = useRef<AbortController | null>(null);
 
   const run = useCallback(async (q: string) => {
@@ -117,7 +119,11 @@ function Inner() {
 
   const showSearchHome = useCallback(() => { setShowSaved(false); setSheetOpen(false); }, []);
 
-  useEffect(() => { run(""); return () => abortRef.current?.abort(); }, [run]);
+  // No preload — jobs load only when the user searches.
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  // Saved view is for signed-in users only — leave it if they sign out.
+  useEffect(() => { if (!user && showSaved) setShowSaved(false); }, [user, showSaved]);
 
   // base = current dataset filtered only by the free-text "where"
   const base = useMemo(() => {
@@ -187,14 +193,15 @@ function Inner() {
       } else if (e.key === "k" || e.key === "ArrowUp") {
         e.preventDefault(); setSelectedId(visible[Math.max(i - 1, 0)].id);
       } else if (e.key === "Enter" && selected) {
-        window.open(selected.apply_link, "_blank", "noopener");
+        if (user) window.open(selected.apply_link, "_blank", "noopener");
+        else setSignInOpen(true);
       } else if (e.key.toLowerCase() === "s" && selected) {
         toggle(selected);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [visible, selected, toggle]);
+  }, [visible, selected, toggle, user]);
 
   const activeChips: Array<{ label: string; clear: () => void }> = [];
   if (mode !== "All") activeChips.push({ label: mode, clear: () => setMode("All") });
@@ -215,15 +222,24 @@ function Inner() {
 
       {/* Search zone */}
       {!showSaved ? (
-        <div className={`themed border-b border-line ${heroMode ? "bg-surface" : "bg-surface/60"}`}>
-          <div className="mx-auto max-w-6xl px-4">
-            <SearchBar
+        heroMode ? (
+          <div className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5">
+            <Hero
               what={what} where={where} setWhat={setWhat} setWhere={setWhere}
               onSubmit={() => doSearch(what)} loading={loading && !collecting}
-              hero={heroMode} onExample={onExample}
+              onExample={onExample} sourcesCount={SOURCE_NAMES.length}
             />
           </div>
-        </div>
+        ) : (
+          <div className="border-b border-line bg-surface/70">
+            <div className="mx-auto max-w-6xl px-4 py-3">
+              <SearchForm
+                what={what} where={where} setWhat={setWhat} setWhere={setWhere}
+                onSubmit={() => doSearch(what)} loading={loading && !collecting}
+              />
+            </div>
+          </div>
+        )
       ) : (
         <div className="themed border-b border-line bg-surface">
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-4">
@@ -241,6 +257,7 @@ function Inner() {
         </div>
       )}
 
+      {(started || showSaved) && (
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4">
         <div className="grid gap-4 lg:grid-cols-[232px_minmax(0,1fr)]">
           {/* Desktop sidebar */}
@@ -353,7 +370,7 @@ function Inner() {
                 {visible.map((j) => (
                   <JobCard
                     key={j.id} job={j} active={selected?.id === j.id} saved={isSaved(j.id)}
-                    onSelect={() => selectJob(j.id)} onToggleSave={() => toggle(j)}
+                    onSelect={() => selectJob(j.id)} onToggleSave={() => toggle(j)} showSave={!!user}
                   />
                 ))}
 
@@ -369,8 +386,10 @@ function Inner() {
               <div className="hidden max-h-[calc(100vh-13rem)] lg:block">
                 {loading && jobs.length === 0 && !allFailed ? (
                   <DetailSkeleton />
-                ) : (
+                ) : user ? (
                   <JobDetail job={selected} saved={selected ? isSaved(selected.id) : false} onToggleSave={() => selected && toggle(selected)} />
+                ) : (
+                  <LockedDetail job={selected} onCreateAccount={() => setSignInOpen(true)} />
                 )}
               </div>
             </div>
@@ -390,6 +409,7 @@ function Inner() {
           </section>
         </div>
       </main>
+      )}
 
       <Footer />
 
@@ -398,7 +418,11 @@ function Inner() {
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setSheetOpen(false)} />
           <div className="themed absolute inset-x-0 bottom-0 top-10 animate-sheet-up overflow-hidden rounded-t-2xl border border-line bg-surface shadow-sheet">
-            <JobDetail job={selected} saved={isSaved(selected.id)} onToggleSave={() => toggle(selected)} onBack={() => setSheetOpen(false)} />
+            {user ? (
+              <JobDetail job={selected} saved={isSaved(selected.id)} onToggleSave={() => toggle(selected)} onBack={() => setSheetOpen(false)} />
+            ) : (
+              <LockedDetail job={selected} onCreateAccount={() => { setSheetOpen(false); setSignInOpen(true); }} onBack={() => setSheetOpen(false)} />
+            )}
           </div>
         </div>
       )}
@@ -412,7 +436,7 @@ function DeveloperMark() {
   return (
     <Link href="/developer" className="group flex items-center gap-2 transition-colors hover:text-ink" title="About Tasin Sohad">
       <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-contrast">TS</span>
-      <span>Built by <span className="font-medium text-ink group-hover:underline">Tasin Sohad</span></span>
+      <span>Developed by <span className="font-medium text-ink group-hover:underline">Tasin Sohad</span></span>
     </Link>
   );
 }
@@ -434,10 +458,18 @@ function Footer() {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3 text-[11px] text-faint">
-          <span className="font-medium text-muted">10 sources:</span>
+          <span className="font-medium text-muted">{SOURCE_NAMES.length} sources:</span>
           {SOURCE_NAMES.map((s, i) => (
             <span key={s}>{s}{i < SOURCE_NAMES.length - 1 ? " ·" : ""}</span>
           ))}
+        </div>
+        <div className="mt-3 border-t border-line pt-3 text-[11px] leading-5 text-faint">
+          <p>© {new Date().getFullYear()} Sandhan · Developed by <span className="font-medium text-muted">Tasin Sohad</span>. All rights reserved.</p>
+          <p className="mt-0.5">
+            Job listings are aggregated from public job boards and remain the property of their respective owners.
+            Sandhan is an independent aggregator and is not affiliated with, endorsed by, or sponsored by any company or job board listed.
+            Always verify details on the employer’s page before applying.
+          </p>
         </div>
       </div>
     </footer>

@@ -7,3 +7,10 @@ dist/
 build/
 .env
 *.log
+
+# secrets / credentials — never commit
+.env*.local
+*superbase*.txt
+*supabase*.txt
+shandhan superbase.txt
+.mcp.json

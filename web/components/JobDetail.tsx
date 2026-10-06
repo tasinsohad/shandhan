@@ -2,7 +2,50 @@
 import type { Job } from "../lib/parse";
 import { isNew } from "../lib/parse";
 import { Avatar, WorkModeBadge } from "./JobCard";
-import { ArrowLeftIcon, BookmarkFilledIcon, BookmarkIcon, ExternalIcon, MapPinIcon } from "./icons";
+import { ArrowLeftIcon, BookmarkFilledIcon, BookmarkIcon, ExternalIcon, LockIcon, MapPinIcon } from "./icons";
+
+function BackBar({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur">
+      <button
+        onClick={onBack}
+        className="focus-ring flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2"
+      >
+        <ArrowLeftIcon size={16} /> Back to results
+      </button>
+    </div>
+  );
+}
+
+/** Shown to logged-out users instead of the full detail/apply. */
+export function LockedDetail({ job, onCreateAccount, onBack }: { job: Job | null; onCreateAccount: () => void; onBack?: () => void }) {
+  return (
+    <div className="flex h-full flex-col">
+      {onBack && <BackBar onBack={onBack} />}
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand-ink">
+          <LockIcon size={26} />
+        </div>
+        <h2 className="mt-4 text-[18px] font-bold text-ink">Create a free account to open this role</h2>
+        {job && (
+          <p className="mt-1.5 text-[13.5px] text-muted">
+            <span className="font-semibold text-ink">{job.title}</span> · {job.company}
+          </p>
+        )}
+        <p className="mt-3 max-w-[42ch] text-pretty text-[13.5px] leading-6 text-muted">
+          Sign up free to open full job details, company info, and the apply link — for every role on every board.
+        </p>
+        <button
+          onClick={onCreateAccount}
+          className="focus-ring mt-5 inline-flex items-center justify-center rounded-xl bg-brand px-6 py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover"
+        >
+          Create free account
+        </button>
+        <p className="mt-2.5 text-[12px] text-faint">Browsing &amp; searching are free — no account needed.</p>
+      </div>
+    </div>
+  );
+}
 
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (

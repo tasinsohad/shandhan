@@ -25,17 +25,19 @@ export function Header({
           >
             <SearchIcon size={15} /> Find jobs
           </button>
-          <button
-            onClick={onToggleSaved}
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
-              showSaved ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"
-            }`}
-          >
-            <BookmarkIcon size={15} /> Saved
-            {savedCount > 0 && (
-              <span className="rounded-full bg-brand/15 px-1.5 text-[11px] font-semibold text-brand-ink">{savedCount}</span>
-            )}
-          </button>
+          {user && (
+            <button
+              onClick={onToggleSaved}
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+                showSaved ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              <BookmarkIcon size={15} /> Saved
+              {savedCount > 0 && (
+                <span className="rounded-full bg-brand/15 px-1.5 text-[11px] font-semibold text-brand-ink">{savedCount}</span>
+              )}
+            </button>
+          )}
         </nav>
 
         <div className="ml-auto flex items-center gap-1.5">
@@ -60,25 +62,27 @@ export function Header({
         </div>
       </div>
 
-      {/* mobile nav row */}
-      <div className="flex items-center gap-1 border-t border-line px-3 py-1.5 sm:hidden">
-        <button
-          onClick={onShowSearch}
-          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium ${
-            !showSaved ? "bg-surface-2 text-ink" : "text-muted"
-          }`}
-        >
-          <SearchIcon size={15} /> Find jobs
-        </button>
-        <button
-          onClick={onToggleSaved}
-          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium ${
-            showSaved ? "bg-surface-2 text-ink" : "text-muted"
-          }`}
-        >
-          <BookmarkIcon size={15} /> Saved {savedCount > 0 && <span className="text-brand-ink">({savedCount})</span>}
-        </button>
-      </div>
+      {/* mobile nav row — only when signed in (Saved is the only extra tab) */}
+      {user && (
+        <div className="flex items-center gap-1 border-t border-line px-3 py-1.5 sm:hidden">
+          <button
+            onClick={onShowSearch}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium ${
+              !showSaved ? "bg-surface-2 text-ink" : "text-muted"
+            }`}
+          >
+            <SearchIcon size={15} /> Find jobs
+          </button>
+          <button
+            onClick={onToggleSaved}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium ${
+              showSaved ? "bg-surface-2 text-ink" : "text-muted"
+            }`}
+          >
+            <BookmarkIcon size={15} /> Saved {savedCount > 0 && <span className="text-brand-ink">({savedCount})</span>}
+          </button>
+        </div>
+      )}
     </header>
   );
 }

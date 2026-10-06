@@ -195,9 +195,13 @@ export default function DeveloperPage() {
           </div>
         </section>
 
-        <p className="mt-8 text-center text-[12px] text-faint">
-          © {new Date().getFullYear()} {DEV.name} · Built with Next.js &amp; Tailwind CSS
-        </p>
+        <div className="mt-8 border-t border-line pt-5 text-center text-[12px] leading-5 text-faint">
+          <p>© {new Date().getFullYear()} Sandhan · Developed by <span className="font-medium text-muted">{DEV.name}</span>. All rights reserved.</p>
+          <p className="mx-auto mt-1 max-w-[60ch]">
+            Sandhan aggregates job listings from public job boards; all listings and trademarks remain the property of their
+            respective owners. This site is an independent project and is not affiliated with any company or board listed.
+          </p>
+        </div>
       </main>
     </div>
   );

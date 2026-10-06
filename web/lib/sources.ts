@@ -14,7 +14,7 @@ export type SourceStatus = {
 };
 
 export const SOURCE_NAMES = [
-  "bdjobs", "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
+  "bdjobs", "Skill Jobs", "Shomvob", "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
   "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "LinkedIn", "HN Hiring"
 ] as const;
 
@@ -652,6 +652,114 @@ async function fetchWWR(query: string, signal?: AbortSignal): Promise<Job[]> {
   return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
 }
 
+/* ---------------- Skill Jobs (Bangladesh, via proxy) ---------------- */
+type SkillJob = {
+  id: number; slug: string; title: string; type?: string;
+  company_info?: { name?: string }; company_name?: string;
+  end_date?: string; location?: string; division?: string;
+  min_salary?: number; max_salary?: number; isNegotiable?: boolean;
+  level?: string; workplace?: string; no_of_vacancy?: number; created_at?: string;
+};
+
+function skillWorkMode(w?: string): "Remote" | "Hybrid" | "Onsite" | "" {
+  const s = (w || "").toLowerCase();
+  if (s.includes("home") || s.includes("remote")) return "Remote";
+  if (s.includes("hybrid")) return "Hybrid";
+  if (s.includes("office")) return "Onsite";
+  return "";
+}
+
+function skillSalary(j: SkillJob): string {
+  if (j.min_salary && j.max_salary) return `৳${j.min_salary.toLocaleString()} – ৳${j.max_salary.toLocaleString()}`;
+  if (j.max_salary) return `Up to ৳${j.max_salary.toLocaleString()}`;
+  if (j.isNegotiable) return "Negotiable";
+  return "Not disclosed";
+}
+
+function mapSkillJob(j: SkillJob): Job {
+  const company = j.company_info?.name || j.company_name || "Unknown";
+  const loc = j.location || j.division || "Bangladesh";
+  const text = `${j.title} ${company} ${loc} ${j.level ?? ""} ${j.type ?? ""}`;
+  const parts = [j.type, j.level, j.workplace].filter(Boolean).join(" · ");
+  return {
+    id: `skilljobs-${j.id}`,
+    title: j.title,
+    company,
+    location: loc,
+    region: inferRegion(`${loc} ${j.division ?? ""} Bangladesh`),
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: skillSalary(j),
+    posted: j.created_at ? timeAgo(j.created_at) : "Recent",
+    ts: toTs(j.created_at),
+    workMode: skillWorkMode(j.workplace) || "Onsite",
+    source: "Skill Jobs",
+    apply_link: `https://skill.jobs/jobs/${j.slug}`,
+    snippet: `${parts}${j.no_of_vacancy ? ` · ${j.no_of_vacancy} vacancy` : ""}${j.end_date ? `. Deadline: ${j.end_date}.` : ""}`.trim()
+  } as Job;
+}
+
+async function fetchSkillJobs(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch(proxied("https://studio.skill.jobs/api/job_search/?limit=80"), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Skill Jobs: HTTP ${res.status}`);
+  const data = await res.json();
+  if (data?.error) throw new Error(`Skill Jobs: ${data.error}`);
+  const items: SkillJob[] = (data?.results ?? []).filter((j: SkillJob) => j && j.slug);
+  return applyQueryFilter(items.map(mapSkillJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 80);
+}
+
+/* ---------------- Shomvob (Bangladesh — Supabase guest RPC, CORS-ok) ---------------- */
+// Public guest job-listing RPC + public anon key (the same ones shomvob.com's
+// own frontend uses). Supabase REST sends CORS `*`, so it's called directly.
+const SHOMVOB_RPC = "https://iuazegsorvopdfkveycu.supabase.co/rest/v1/rpc/custom_job_listing_guest";
+const SHOMVOB_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQyNDkxMTc4LCJleHAiOjE5NTgwNjcxNzh9.Oz-apWdllp2W8JlB4oGG0mF5QJnrN4vDOzk6BkJlSH4";
+
+type ShomvobJob = {
+  id: number; job_title?: string; company_name?: string; salary_range?: string;
+  job_locations_en?: string; job_locations?: string; location_type?: string;
+  job_live_at?: string; application_deadline?: string; job_type?: number;
+};
+
+function mapShomvob(j: ShomvobJob): Job {
+  const loc = j.job_locations_en || j.job_locations || "Bangladesh";
+  const salary = j.salary_range && j.salary_range.trim() && !/^(--|n\/a)$/i.test(j.salary_range)
+    ? j.salary_range.replace(/tk\.?\s*/i, "৳")
+    : "Not disclosed";
+  const text = `${j.job_title ?? ""} ${j.company_name ?? ""} ${loc}`;
+  return {
+    id: `shomvob-${j.id}`,
+    title: j.job_title || "Untitled role",
+    company: j.company_name || "Unknown",
+    location: loc,
+    region: inferRegion(`${loc} Bangladesh`),
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary,
+    posted: j.job_live_at ? timeAgo(j.job_live_at) : "Recent",
+    ts: toTs(j.job_live_at),
+    workMode: detectWorkMode(`${j.location_type ?? ""} ${text}`) || "Onsite",
+    source: "Shomvob",
+    apply_link: "https://shomvob.com",
+    snippet: `${loc} · Bangladesh.${j.application_deadline ? ` Deadline: ${j.application_deadline}.` : ""} View and apply on Shomvob.`
+  } as Job;
+}
+
+async function fetchShomvob(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch(SHOMVOB_RPC, {
+    method: "POST",
+    headers: { apikey: SHOMVOB_KEY, Authorization: `Bearer ${SHOMVOB_KEY}`, "Content-Type": "application/json" },
+    body: "{}",
+    cache: "no-store",
+    signal
+  });
+  if (!res.ok) throw new Error(`Shomvob: HTTP ${res.status}`);
+  const data = await res.json();
+  if (!Array.isArray(data)) throw new Error("Shomvob: unexpected response");
+  const items = (data as ShomvobJob[]).filter((j) => j && j.id && j.job_title);
+  return applyQueryFilter(items.map(mapShomvob), (j) => `${j.title} ${j.company} ${j.location}`, query).slice(0, 120);
+}
+
 /* ---------------- HN Who's Hiring ---------------- */
 type HNComment = {
   id: number; text?: string | null; author?: string;
@@ -736,7 +844,18 @@ type BDJobsItem = {
 };
 
 const BD_SEEDS_FIRST = ["developer", "engineer", "designer", "marketing", "sales", "support", "accountant", "remote"];
-const BD_SEEDS_EXTRA = ["officer", "executive", "manager", "assistant", "data", "hr", "accounts", "teacher"];
+// Broad Bangladesh coverage — bdjobs returns a small spotlight per keyword, so a
+// wide seed list (fanned out in the background pass) pulls in far more BD roles.
+const BD_SEEDS_EXTRA = [
+  "officer", "executive", "manager", "assistant", "data", "hr", "accounts", "teacher",
+  "bank", "ngo", "pharma", "pharmacist", "garments", "merchandiser", "textile",
+  "nurse", "doctor", "medical", "civil", "electrical", "mechanical", "architect",
+  "lawyer", "content", "graphic", "finance", "admin", "procurement", "logistics",
+  "supply chain", "customer", "it", "software", "network", "driver", "intern",
+  "trainee", "operator", "technician", "supervisor", "coordinator", "analyst",
+  "consultant", "research", "lecturer", "receptionist", "digital marketing",
+  "seo", "video editor", "call center", "telesales", "security", "store"
+];
 
 type BDJobsResponse = { data?: BDJobsItem[]; premiumData?: BDJobsItem[]; error?: string };
 
@@ -791,6 +910,8 @@ async function fetchBDJobs(query: string, signal?: AbortSignal, onlySeeds?: stri
 
 const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, signal?: AbortSignal) => Promise<Job[]> }> = [
   { name: "bdjobs", fn: fetchBDJobs },
+  { name: "Skill Jobs", fn: fetchSkillJobs },
+  { name: "Shomvob", fn: fetchShomvob },
   { name: "The Muse", fn: fetchMuse },
   { name: "Greenhouse", fn: fetchGreenhouse },
   { name: "Ashby", fn: fetchAshby },

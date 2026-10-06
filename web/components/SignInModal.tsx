@@ -2,56 +2,117 @@
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { LogoMark } from "./Logo";
-import { XIcon } from "./icons";
+import { SpinnerIcon, XIcon } from "./icons";
 
 export function SignInModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { signIn } = useAuth();
+  const { signIn, signUp, cloud } = useAuth();
+  const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
   if (!open) return null;
+
+  const close = () => { setError(null); setPassword(""); onClose(); };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.includes("@")) { setError("Enter a valid email."); return; }
+    if (cloud && password.length < 6) { setError("Password must be at least 6 characters."); return; }
+    setBusy(true); setError(null);
+    const res = mode === "up" ? await signUp(email, password) : await signIn(email, password);
+    setBusy(false);
+    if (res.error) { setError(res.error); return; }
+    close();
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
+      onClick={close}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="themed w-full max-w-sm animate-fade-up rounded-2xl border border-line bg-surface p-6 shadow-pop"
+        className="w-full max-w-sm animate-fade-up rounded-2xl border border-line bg-surface p-6 shadow-pop"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
           <LogoMark size={36} />
           <button
-            onClick={onClose}
+            onClick={close}
             aria-label="Close"
             className="focus-ring -mr-1.5 -mt-1.5 rounded-lg p-1.5 text-faint transition-colors hover:bg-surface-2 hover:text-ink"
           >
             <XIcon size={18} />
           </button>
         </div>
-        <h2 className="mt-4 text-[17px] font-bold text-ink">Save jobs to your list</h2>
+
+        <h2 className="mt-4 text-[17px] font-bold text-ink">
+          {mode === "up" ? "Create your account" : "Welcome back"}
+        </h2>
         <p className="mt-1 text-[13px] leading-5 text-muted">
-          A free local account. Your saved roles stay in this browser — no password, no server.
+          {cloud
+            ? "Save jobs and sync them across your devices."
+            : "A free local account — your saved jobs stay in this browser."}
         </p>
-        <form
-          className="mt-4"
-          onSubmit={(e) => { e.preventDefault(); if (email.includes("@")) { signIn(email); onClose(); } }}
-        >
-          <label htmlFor="signin-email" className="text-[12px] font-medium text-muted">Email</label>
-          <input
-            id="signin-email"
-            autoFocus
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="focus-ring mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-[14px] text-ink outline-none transition-colors placeholder:text-faint focus:border-brand"
-          />
-          <button className="focus-ring mt-3 w-full rounded-lg bg-brand py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover">
-            Continue
+
+        <form className="mt-4 space-y-3" onSubmit={submit}>
+          <div>
+            <label htmlFor="auth-email" className="text-[12px] font-medium text-muted">Email</label>
+            <input
+              id="auth-email"
+              autoFocus
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="focus-ring mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-[14px] text-ink outline-none transition-colors placeholder:text-faint focus:border-brand"
+            />
+          </div>
+
+          {cloud && (
+            <div>
+              <label htmlFor="auth-password" className="text-[12px] font-medium text-muted">Password</label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="focus-ring mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-[14px] text-ink outline-none transition-colors placeholder:text-faint focus:border-brand"
+              />
+            </div>
+          )}
+
+          {error && (
+            <p className="rounded-lg bg-danger/10 px-3 py-2 text-[12.5px] leading-4 text-danger">{error}</p>
+          )}
+
+          <button
+            disabled={busy}
+            className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg bg-brand py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover disabled:opacity-60"
+          >
+            {busy && <SpinnerIcon size={15} className="animate-spin" />}
+            {mode === "up" ? "Create account" : "Sign in"}
           </button>
         </form>
+
+        {cloud && (
+          <p className="mt-3 text-center text-[13px] text-muted">
+            {mode === "up" ? "Already have an account?" : "New here?"}{" "}
+            <button
+              onClick={() => { setMode(mode === "up" ? "in" : "up"); setError(null); }}
+              className="focus-ring rounded font-semibold text-brand-ink hover:underline"
+            >
+              {mode === "up" ? "Sign in" : "Create one"}
+            </button>
+          </p>
+        )}
       </div>
     </div>
   );

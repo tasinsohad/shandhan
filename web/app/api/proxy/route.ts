@@ -6,7 +6,8 @@ const ALLOWED_HOSTS = new Set([
   "weworkremotely.com",
   "www.weworkremotely.com",
   "www.linkedin.com",
-  "linkedin.com"
+  "linkedin.com",
+  "studio.skill.jobs"
 ]);
 
 export async function GET(req: Request) {
