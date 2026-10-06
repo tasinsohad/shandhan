@@ -2,17 +2,17 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
-import { LogoGlyph } from "./Logo";
+import { Logo } from "./Logo";
 import { BookmarkIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
-/** A link/button styled for the dark pill nav. */
+/** A link/button styled for the pill nav. */
 function PillLink({
   active, onClick, href, children
 }: {
   active?: boolean; onClick?: () => void; href?: string; children: React.ReactNode;
 }) {
-  const cls = `focus-ring rounded-full px-3.5 py-1.5 text-[14px] font-medium transition-colors ${
-    active ? "bg-white/15 text-white" : "text-white/65 hover:text-white"
+  const cls = `focus-ring rounded-full px-3.5 py-1.5 text-[14px] transition-colors ${
+    active ? "bg-surface-2 font-semibold text-ink" : "font-medium text-muted hover:text-ink"
   }`;
   if (href) return <Link href={href} className={cls}>{children}</Link>;
   return <button onClick={onClick} className={cls}>{children}</button>;
@@ -55,13 +55,10 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 bg-bg/70 px-3 pb-2 pt-3 backdrop-blur-md sm:px-4">
-      <div className="relative mx-auto flex h-14 max-w-6xl items-center rounded-full bg-ink pl-2 pr-2.5 shadow-pop">
+      <div className="relative mx-auto flex h-14 max-w-6xl items-center rounded-full border border-line bg-surface pl-3 pr-2.5 shadow-search">
         {/* Brand */}
-        <button onClick={() => { onShowSearch(); close(); }} className="focus-ring flex items-center gap-2.5 rounded-full py-1 pr-2" aria-label="Sandhan home">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white">
-            <LogoGlyph size={24} />
-          </span>
-          <span className="text-[17px] font-extrabold tracking-[-0.02em] text-white">Sandhan</span>
+        <button onClick={() => { onShowSearch(); close(); }} className="focus-ring rounded-full" aria-label="Sandhan home">
+          <Logo size={30} />
         </button>
 
         {/* Centered nav (desktop) */}
@@ -81,14 +78,14 @@ export function Header({
             <>
               <Link
                 href="/profile"
-                className="focus-ring max-w-[180px] truncate rounded-full bg-white px-4 py-2 text-[13.5px] font-semibold text-ink transition-colors hover:bg-white/90"
+                className="focus-ring max-w-[180px] truncate rounded-full bg-surface-2 px-4 py-2 text-[13.5px] font-semibold text-ink transition-colors hover:bg-line"
                 title={user.email}
               >
                 {user.email}
               </Link>
               <button
                 onClick={signOut}
-                className="focus-ring rounded-full px-3 py-2 text-[13.5px] font-medium text-white/65 transition-colors hover:text-white"
+                className="focus-ring rounded-full px-3 py-2 text-[13.5px] font-medium text-muted transition-colors hover:text-ink"
               >
                 Sign out
               </button>
@@ -97,13 +94,13 @@ export function Header({
             <>
               <button
                 onClick={onSignIn}
-                className="focus-ring rounded-full px-3.5 py-2 text-[14px] font-medium text-white/75 transition-colors hover:text-white"
+                className="focus-ring rounded-full px-3.5 py-2 text-[14px] font-medium text-muted transition-colors hover:text-ink"
               >
                 Sign in
               </button>
               <button
                 onClick={onSignIn}
-                className="focus-ring rounded-full bg-white px-5 py-2 text-[14px] font-semibold text-ink transition-colors hover:bg-white/90"
+                className="focus-ring rounded-full bg-ink px-5 py-2 text-[14px] font-semibold text-white transition-opacity hover:opacity-85"
               >
                 Create account
               </button>
@@ -116,7 +113,7 @@ export function Header({
           onClick={() => setMenuOpen((o) => !o)}
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-expanded={menuOpen}
-          className="focus-ring ml-auto rounded-full p-2 text-white md:hidden"
+          className="focus-ring ml-auto rounded-full p-2 text-ink md:hidden"
         >
           {menuOpen ? <XIcon size={24} /> : <MenuIcon size={24} />}
         </button>
