@@ -5,7 +5,7 @@ import { BookmarkFilledIcon, BookmarkIcon } from "./icons";
 
 const MODE_STYLE: Record<Exclude<WorkMode, "">, { cls: string; dot: string }> = {
   Remote: { cls: "bg-brand/10 text-brand-ink ring-brand/20", dot: "bg-brand" },
-  Hybrid: { cls: "bg-violet-500/12 text-violet-700 ring-violet-500/25", dot: "bg-violet-500" },
+  Hybrid: { cls: "bg-sky-500/12 text-sky-700 ring-sky-500/25", dot: "bg-sky-500" },
   Onsite: { cls: "bg-amber-500/12 text-amber-700 ring-amber-500/25", dot: "bg-amber-500" }
 };
 

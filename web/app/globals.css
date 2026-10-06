@@ -12,9 +12,9 @@
   --faint: 154 160 189;
   --line: 228 230 240;
 
-  --brand: 80 86 214;           /* vibrant periwinkle-indigo — white text ok (5.8:1) */
-  --brand-hover: 64 70 192;     /* deeper indigo */
-  --brand-ink: 80 86 214;       /* indigo used as text/icon on light */
+  --brand: 124 58 237;          /* violet-600 — white text ok (5.7:1) */
+  --brand-hover: 109 40 217;    /* violet-700 */
+  --brand-ink: 124 58 237;      /* violet used as text/icon on light */
   --brand-contrast: 255 255 255;
 
   --accent: 180 83 9;           /* amber-700 — "new/hot" on light */
@@ -75,7 +75,7 @@ a { color: inherit; }
 .hero-grad {
   background:
     radial-gradient(1200px 400px at 85% -10%, rgba(255,255,255,0.18), transparent 60%),
-    linear-gradient(120deg, #2e2a7a 0%, #4349cc 45%, #6165ee 100%);
+    linear-gradient(120deg, #4c1d95 0%, #6d28d9 45%, #8b5cf6 100%);
   background-size: 100% 100%, 200% 200%;
   animation: hero-pan 14s ease-in-out infinite alternate;
 }
