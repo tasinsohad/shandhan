@@ -1,7 +1,8 @@
 /**
- * Sandhan mark — a lens with a spark inside: the search, and the role you find.
- * Built on a 64-unit grid with a single 45° axis (lens centre → handle).
- * Below 20px the spark is dropped and strokes thicken so it stays crisp.
+ * Sandhan mark — a two-tone compass star: সন্ধান is "the search / the quest",
+ * so the brand points the way. A 4-point navigation star split down the middle
+ * (blue west, white east) on the ink tile, with an ink pivot at the centre.
+ * Below 20px the pivot is dropped so it stays crisp at favicon size.
  */
 export function LogoMark({ size = 30, className }: { size?: number; className?: string }) {
   const tiny = size < 20;
@@ -16,14 +17,9 @@ export function LogoMark({ size = 30, className }: { size?: number; className?: 
       className={`shrink-0 ${className ?? ""}`}
     >
       <rect width="64" height="64" rx="16" fill="#0A0A0B" />
-      <circle cx="28" cy="28" r="13" fill="none" stroke="#FFFFFF" strokeWidth={tiny ? 7 : 6} />
-      <path d="M38 38l9 9" fill="none" stroke="#FFFFFF" strokeWidth={tiny ? 8 : 7} strokeLinecap="round" />
-      {!tiny && (
-        <path
-          d="M28 21.5c.6 4.1 2.4 5.9 6.5 6.5-4.1.6-5.9 2.4-6.5 6.5-.6-4.1-2.4-5.9-6.5-6.5 4.1-.6 5.9-2.4 6.5-6.5z"
-          fill="#5B8CFF"
-        />
-      )}
+      <path d="M32 10 L25 25 L10 32 L25 39 L32 54 Z" fill="#5B8CFF" />
+      <path d="M32 10 L39 25 L54 32 L39 39 L32 54 Z" fill="#FFFFFF" />
+      {!tiny && <circle cx="32" cy="32" r="2.6" fill="#0A0A0B" />}
     </svg>
   );
 }
