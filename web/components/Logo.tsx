@@ -24,6 +24,26 @@ export function LogoMark({ size = 30, className }: { size?: number; className?: 
   );
 }
 
+/** The bare compass star (no tile) for placing on a light/white badge —
+ *  blue west / ink east so it reads on white. */
+export function LogoGlyph({ size = 24, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      role="img"
+      aria-label="Sandhan"
+      xmlns="http://www.w3.org/2000/svg"
+      className={`shrink-0 ${className ?? ""}`}
+    >
+      <path d="M32 10 L25 25 L10 32 L25 39 L32 54 Z" fill="#2563EB" />
+      <path d="M32 10 L39 25 L54 32 L39 39 L32 54 Z" fill="#0A0A0B" />
+      <circle cx="32" cy="32" r="2.4" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 export function Logo({ size = 30, showScript = false }: { size?: number; showScript?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
