@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { Logo } from "./Logo";
-import { BookmarkIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
+import { BookmarkIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
 /** A link/button styled for the pill nav. */
 function PillLink({
@@ -69,7 +69,7 @@ export function Header({
               Saved{savedCount > 0 ? ` (${savedCount})` : ""}
             </PillLink>
           )}
-          <PillLink href="/developer">About</PillLink>
+          <PillLink href="/about">About</PillLink>
         </nav>
 
         {/* Account actions (desktop) */}
@@ -138,8 +138,8 @@ export function Header({
                   Profile
                 </MenuRow>
               )}
-              <MenuRow icon={<UserIcon size={19} />} href="/developer" onClick={close}>
-                About the developer
+              <MenuRow icon={<InfoIcon size={19} />} href="/about" onClick={close}>
+                About Sandhan
               </MenuRow>
             </nav>
 

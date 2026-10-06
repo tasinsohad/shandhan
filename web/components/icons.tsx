@@ -142,6 +142,13 @@ export const UserIcon = ({ className, size, strokeWidth }: P) => (
   </svg>
 );
 
+export const InfoIcon = ({ className, size, strokeWidth }: P) => (
+  <svg {...base(size, strokeWidth)} className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 7.5v.01" />
+  </svg>
+);
+
 export const LogOutIcon = ({ className, size, strokeWidth }: P) => (
   <svg {...base(size, strokeWidth)} className={className}>
     <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" />
