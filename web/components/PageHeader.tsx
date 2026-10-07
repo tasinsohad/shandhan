@@ -2,19 +2,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "../lib/auth";
+import { useT } from "../lib/i18n";
 import { LogoMark } from "./Logo";
+import { LangToggle } from "./LangToggle";
 
 // Shared top nav for the secondary pages (circulars, about, privacy, terms,
 // profile, developer) so you can move between any of them from anywhere.
 const NAV = [
-  { href: "/", label: "Find jobs" },
-  { href: "/circulars", label: "Circulars" },
-  { href: "/about", label: "About" }
+  { href: "/", key: "nav.find" },
+  { href: "/circulars", key: "nav.circulars" },
+  { href: "/about", key: "nav.about" }
 ];
 
 export function PageHeader() {
   const path = usePathname();
   const { user } = useAuth();
+  const { t } = useT();
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const linkCls = (on: boolean) =>
     `focus-ring rounded-lg px-2.5 py-1.5 text-[13.5px] transition-colors sm:px-3 sm:text-[14px] ${
@@ -31,15 +34,18 @@ export function PageHeader() {
         <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Primary">
           {NAV.map((l) => (
             <Link key={l.href} href={l.href} aria-current={active(l.href) ? "page" : undefined} className={linkCls(active(l.href))}>
-              {l.label}
+              {t(l.key)}
             </Link>
           ))}
         </nav>
-        {user && (
-          <Link href="/profile" aria-current={active("/profile") ? "page" : undefined} className={`ml-auto ${linkCls(active("/profile"))}`}>
-            Profile
-          </Link>
-        )}
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <LangToggle />
+          {user && (
+            <Link href="/profile" aria-current={active("/profile") ? "page" : undefined} className={linkCls(active("/profile"))}>
+              {t("nav.profile")}
+            </Link>
+          )}
+        </div>
       </div>
     </header>
   );

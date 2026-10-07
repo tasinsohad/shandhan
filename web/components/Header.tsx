@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import { useT } from "../lib/i18n";
 import { Logo } from "./Logo";
+import { LangToggle } from "./LangToggle";
 import { BookmarkIcon, BriefcaseIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
 /** A link/button styled for the pill nav. */
@@ -44,6 +46,7 @@ export function Header({
   savedCount: number; showSaved: boolean; onToggleSaved: () => void; onShowSearch: () => void; onSignIn: () => void;
 }) {
   const { user, signOut } = useAuth();
+  const { t } = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const [newCirculars, setNewCirculars] = useState(0);
   const close = () => setMenuOpen(false);
@@ -86,18 +89,19 @@ export function Header({
 
         {/* Centered nav (desktop) */}
         <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 md:flex" aria-label="Primary">
-          <PillLink active={!showSaved} onClick={onShowSearch}>Find jobs</PillLink>
-          <PillLink href="/circulars">Circulars<CircularBadge /></PillLink>
+          <PillLink active={!showSaved} onClick={onShowSearch}>{t("nav.find")}</PillLink>
+          <PillLink href="/circulars">{t("nav.circulars")}<CircularBadge /></PillLink>
           {user && (
             <PillLink active={showSaved} onClick={onToggleSaved}>
-              Saved{savedCount > 0 ? ` (${savedCount})` : ""}
+              {t("nav.saved")}{savedCount > 0 ? ` (${savedCount})` : ""}
             </PillLink>
           )}
-          <PillLink href="/about">About</PillLink>
+          <PillLink href="/about">{t("nav.about")}</PillLink>
         </nav>
 
         {/* Account actions (desktop) */}
         <div className="ml-auto hidden items-center gap-1.5 md:flex">
+          <LangToggle className="mr-1" />
           {user ? (
             <>
               <Link
@@ -111,7 +115,7 @@ export function Header({
                 onClick={signOut}
                 className="focus-ring rounded-full px-3 py-2 text-[13.5px] font-medium text-muted transition-colors hover:text-ink"
               >
-                Sign out
+                {t("nav.signout")}
               </button>
             </>
           ) : (
@@ -120,13 +124,13 @@ export function Header({
                 onClick={onSignIn}
                 className="focus-ring rounded-full px-3.5 py-2 text-[14px] font-medium text-muted transition-colors hover:text-ink"
               >
-                Sign in
+                {t("nav.signin")}
               </button>
               <button
                 onClick={onSignIn}
                 className="focus-ring rounded-full bg-ink px-5 py-2 text-[14px] font-semibold text-white transition-opacity hover:opacity-85"
               >
-                Create account
+                {t("nav.createAccount")}
               </button>
             </>
           )}
@@ -150,27 +154,30 @@ export function Header({
           <div className="animate-fade-up absolute inset-x-3 top-full z-30 mt-1 rounded-2xl border border-line bg-surface p-3 shadow-pop sm:inset-x-4 md:hidden">
             <nav className="flex flex-col gap-0.5" aria-label="Mobile">
               <MenuRow icon={<SearchIcon size={19} />} active={!showSaved} onClick={() => { onShowSearch(); close(); }}>
-                Find jobs
+                {t("nav.find")}
               </MenuRow>
               <MenuRow icon={<BriefcaseIcon size={19} />} href="/circulars" onClick={close}>
-                Circulars<CircularBadge />
+                {t("nav.circulars")}<CircularBadge />
               </MenuRow>
               {user && (
                 <MenuRow icon={<BookmarkIcon size={19} />} active={showSaved} onClick={() => { onToggleSaved(); close(); }}>
-                  Saved{savedCount > 0 ? ` (${savedCount})` : ""}
+                  {t("nav.saved")}{savedCount > 0 ? ` (${savedCount})` : ""}
                 </MenuRow>
               )}
               {user && (
                 <MenuRow icon={<UserIcon size={19} />} href="/profile" onClick={close}>
-                  Profile
+                  {t("nav.profile")}
                 </MenuRow>
               )}
               <MenuRow icon={<InfoIcon size={19} />} href="/about" onClick={close}>
-                About Sandhan
+                {t("nav.about")}
               </MenuRow>
             </nav>
 
-            <div className="my-2.5 border-t border-line" />
+            <div className="my-2.5 flex items-center justify-between border-t border-line pt-2.5">
+              <span className="px-1 text-[12px] font-medium text-muted">Language</span>
+              <LangToggle />
+            </div>
 
             {user ? (
               <div className="flex flex-col gap-2">
@@ -179,7 +186,7 @@ export function Header({
                   onClick={() => { signOut(); close(); }}
                   className="focus-ring flex items-center justify-center gap-2 rounded-[10px] border border-line px-4 py-2.5 text-[14.5px] font-semibold text-ink transition-colors hover:bg-surface-2"
                 >
-                  <LogOutIcon size={17} /> Sign out
+                  <LogOutIcon size={17} /> {t("nav.signout")}
                 </button>
               </div>
             ) : (
@@ -188,13 +195,13 @@ export function Header({
                   onClick={() => { onSignIn(); close(); }}
                   className="focus-ring rounded-[10px] border border-line px-4 py-2.5 text-[14.5px] font-semibold text-ink transition-colors hover:bg-surface-2"
                 >
-                  Sign in
+                  {t("nav.signin")}
                 </button>
                 <button
                   onClick={() => { onSignIn(); close(); }}
                   className="focus-ring rounded-[10px] bg-ink px-4 py-2.5 text-[14.5px] font-semibold text-white transition-opacity hover:opacity-85"
                 >
-                  Create account
+                  {t("nav.createAccount")}
                 </button>
               </div>
             )}

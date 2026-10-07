@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
+import { useT } from "../lib/i18n";
 import { searchJobsProgressive, SOURCE_NAMES, type SourceStatus } from "../lib/sources";
 import type { Job } from "../lib/parse";
 import { queryRelevance } from "../lib/parse";
@@ -82,6 +83,7 @@ function Inner() {
 
   const { saved, toggle, isSaved } = useSavedJobs();
   const { user } = useAuth();
+  const { t } = useT();
   const { profile, complete: profileComplete } = useProfile();
   const abortRef = useRef<AbortController | null>(null);
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -319,12 +321,12 @@ function Inner() {
                 onClick={() => setMobileFilters((v) => !v)}
                 className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink lg:hidden"
               >
-                <SlidersIcon size={15} /> Filters
+                <SlidersIcon size={15} /> {t("toolbar.filters")}
                 {activeChips.length > 0 && <span className="rounded-full bg-ink px-1.5 text-[11px] font-semibold text-white">{activeChips.length}</span>}
               </button>
 
               <span className="text-[13px] text-muted">
-                <span className="font-extrabold text-ink">{visible.length.toLocaleString()}</span> {showSaved ? "saved" : "results"}
+                <span className="font-extrabold text-ink">{visible.length.toLocaleString()}</span> {showSaved ? t("toolbar.saved") : t("toolbar.results")}
               </span>
 
               {/* active filter chips */}
@@ -341,15 +343,15 @@ function Inner() {
               </div>
 
               <label className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted">
-                <span className="hidden sm:inline">Sort</span>
+                <span className="hidden sm:inline">{t("toolbar.sort")}</span>
                 <select
                   value={sort}
                   onChange={(e) => setSort(e.target.value as Sort)}
                   className="focus-ring cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink outline-none"
                 >
-                  {matchEnabled && <option value="match">Best match</option>}
-                  <option value="relevance">Relevance</option>
-                  <option value="newest">Newest first</option>
+                  {matchEnabled && <option value="match">{t("sort.match")}</option>}
+                  <option value="relevance">{t("sort.relevance")}</option>
+                  <option value="newest">{t("sort.newest")}</option>
                 </select>
               </label>
             </div>

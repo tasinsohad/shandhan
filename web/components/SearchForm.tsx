@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { useT } from "../lib/i18n";
 import { SearchIcon, MapPinIcon, SpinnerIcon } from "./icons";
 
 const LOCATIONS = [
@@ -15,6 +16,7 @@ const LOCATIONS = [
 const POPULAR = ["Remote", "Dhaka", "USA", "London", "Berlin", "Canada", "Australia", "Worldwide"];
 
 function LocationField({ where, setWhere, field }: { where: string; setWhere: (v: string) => void; field: string }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
   const blurTimer = useRef<number | null>(null);
@@ -50,7 +52,7 @@ function LocationField({ where, setWhere, field }: { where: string; setWhere: (v
           onFocus={() => setOpen(true)}
           onBlur={() => { blurTimer.current = window.setTimeout(() => setOpen(false), 120); }}
           onKeyDown={onKeyDown}
-          placeholder="Dhaka, remote, anywhere"
+          placeholder={t("search.where")}
           aria-label="Where"
           role="combobox"
           aria-expanded={open}
@@ -91,6 +93,7 @@ export function SearchForm({
   setWhat: (v: string) => void; setWhere: (v: string) => void;
   onSubmit: () => void; loading: boolean; large?: boolean;
 }) {
+  const { t } = useT();
   const field = large ? "py-3.5 text-[15.5px]" : "py-2 text-[14px]";
   return (
     <form
@@ -105,7 +108,7 @@ export function SearchForm({
           id="scout-what"
           value={what}
           onChange={(e) => setWhat(e.target.value)}
-          placeholder="Job title, skill, or company"
+          placeholder={t("search.what")}
           aria-label="What"
           className={`w-full bg-transparent text-ink outline-none placeholder:text-faint ${field}`}
         />
@@ -120,7 +123,7 @@ export function SearchForm({
         }`}
       >
         {loading && <SpinnerIcon size={16} className="animate-spin" />}
-        {loading ? "Searching" : "Search"}
+        {loading ? t("search.searching") : t("search.button")}
       </button>
     </form>
   );
