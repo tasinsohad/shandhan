@@ -93,8 +93,8 @@ export default function DeveloperPage() {
         {/* profile hero */}
         <section className="themed overflow-hidden rounded-[18px] border border-line bg-surface">
           <div
-            className="h-[120px] bg-ink bg-cover"
-            style={{ backgroundImage: "url('/developer-cover.jpg')", backgroundPosition: "50% 20%" }}
+            className="h-[150px] bg-ink bg-cover"
+            style={{ backgroundImage: "url('/developer-cover.jpg')", backgroundPosition: "50% 0%" }}
             aria-hidden
           />
           <div className="px-5 pb-7 sm:px-8">
