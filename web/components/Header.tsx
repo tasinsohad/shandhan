@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { Logo } from "./Logo";
-import { BookmarkIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
+import { BookmarkIcon, BriefcaseIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
 /** A link/button styled for the pill nav. */
 function PillLink({
@@ -64,6 +64,7 @@ export function Header({
         {/* Centered nav (desktop) */}
         <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 md:flex" aria-label="Primary">
           <PillLink active={!showSaved} onClick={onShowSearch}>Find jobs</PillLink>
+          <PillLink href="/circulars">Circulars</PillLink>
           {user && (
             <PillLink active={showSaved} onClick={onToggleSaved}>
               Saved{savedCount > 0 ? ` (${savedCount})` : ""}
@@ -127,6 +128,9 @@ export function Header({
             <nav className="flex flex-col gap-0.5" aria-label="Mobile">
               <MenuRow icon={<SearchIcon size={19} />} active={!showSaved} onClick={() => { onShowSearch(); close(); }}>
                 Find jobs
+              </MenuRow>
+              <MenuRow icon={<BriefcaseIcon size={19} />} href="/circulars" onClick={close}>
+                Circulars
               </MenuRow>
               {user && (
                 <MenuRow icon={<BookmarkIcon size={19} />} active={showSaved} onClick={() => { onToggleSaved(); close(); }}>
