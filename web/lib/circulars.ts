@@ -127,31 +127,161 @@ function mapWpToCircular(p: WPPost): Circular {
   };
 }
 
-/** Fetch recent circulars from BD Jobs Careers' public WordPress REST feed.
+/** Fetch recent circulars from BD Jobs Careers' public WordPress REST feed,
+ *  paginating a few pages for broader govt/newspaper/company coverage.
  *  Server-safe (JSON only). Returns normalized Circular records. */
-export async function fetchBDJobsCareersCirculars(perPage = 100, signal?: AbortSignal): Promise<Circular[]> {
-  const res = await fetch(`https://bdjobscareers.com/wp-json/wp/v2/posts?per_page=${perPage}&_embed=1`, {
-    cache: "no-store",
-    headers: { "User-Agent": "SandhanBot/1.0 (+https://shandhan.vercel.app)" },
-    signal
-  });
-  if (!res.ok) throw new Error(`BD Jobs Careers: HTTP ${res.status}`);
-  const data = await res.json();
-  if (!Array.isArray(data)) throw new Error("BD Jobs Careers: unexpected response");
-  return (data as WPPost[]).filter((p) => p && p.id && p.link).map(mapWpToCircular);
+export async function fetchBDJobsCareersCirculars(pages = 3, signal?: AbortSignal): Promise<Circular[]> {
+  const out: Circular[] = [];
+  for (let page = 1; page <= pages; page++) {
+    const res = await fetch(`https://bdjobscareers.com/wp-json/wp/v2/posts?per_page=100&page=${page}&_embed=1`, {
+      cache: "no-store",
+      headers: { "User-Agent": "SandhanBot/1.0 (+https://shandhan.vercel.app)" },
+      signal
+    });
+    if (!res.ok) {
+      if (page > 1) break; // WP returns 400 once the page is past the last one
+      throw new Error(`BD Jobs Careers: HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) break;
+    out.push(...(data as WPPost[]).filter((p) => p && p.id && p.link).map(mapWpToCircular));
+    if (data.length < 100) break;
+  }
+  return out;
 }
 
-/** All source adapters for the circular cron. Add more here (JSON-safe only). */
+function isoOrNull(s?: string): string | null {
+  if (!s) return null;
+  const d = new Date(s);
+  return isNaN(+d) ? null : d.toISOString();
+}
+function dateOnlyOrNull(s?: string): string | null {
+  const iso = isoOrNull(s);
+  return iso ? iso.slice(0, 10) : null;
+}
+
+/* ---------------- bdjobs (public search API, JSON) ---------------- */
+// Circular-oriented keyword seeds: biased to govt / sector circulars so the
+// feed complements the company-heavy live search.
+const BDJOBS_CIRCULAR_KEYWORDS = [
+  "government", "ministry", "sarkari", "bank", "ngo", "army", "navy",
+  "police", "defense", "teacher", "railway", "hospital"
+];
+const BDJOBS_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+  Accept: "application/json, text/plain, */*",
+  "Accept-Language": "en-US,en;q=0.9",
+  Referer: "https://bdjobs.com/h/jobs/",
+  Origin: "https://bdjobs.com"
+} as const;
+
+type BDJobsItem = {
+  Jobid: string; jobTitle?: string; companyName?: string; location?: string;
+  publishDate?: string; deadline?: string; jobContext?: string; jobDescription?: string;
+};
+type BDJobsResponse = { data?: BDJobsItem[]; premiumData?: BDJobsItem[]; error?: string };
+
+function mapBdjobsCircular(j: BDJobsItem): Circular {
+  const text = `${j.jobTitle ?? ""} ${j.companyName ?? ""} ${clean(j.jobContext ?? "")}`;
+  const loc = j.location ? (bdCity(j.location) || j.location.split(/[,·]/)[0].trim().slice(0, 40)) : null;
+  return {
+    source: "bdjobs",
+    source_ref: String(j.Jobid),
+    title: cleanTitle(j.jobTitle ?? "") || "Job circular",
+    organization: j.companyName ? cleanTitle(j.companyName) : null,
+    type: classify(text),
+    location: loc,
+    deadline: dateOnlyOrNull(j.deadline),
+    published_at: isoOrNull(j.publishDate),
+    apply_link: `https://bdjobs.com/h/details/${j.Jobid}`,
+    image_url: null,
+    excerpt: clean(j.jobContext ?? j.jobDescription ?? "") || null
+  };
+}
+
+async function fetchBdjobsCirculars(signal?: AbortSignal): Promise<Circular[]> {
+  const settled = await Promise.allSettled(
+    BDJOBS_CIRCULAR_KEYWORDS.map(async (kw) => {
+      const url = `https://api.bdjobs.com/Jobs/api/JobSearch/GetJobSearch?Keyword=${encodeURIComponent(kw)}&pg=1`;
+      const res = await fetch(url, { headers: BDJOBS_HEADERS, cache: "no-store", signal });
+      if (!res.ok) throw new Error(`bdjobs ${kw}: HTTP ${res.status}`);
+      const data: BDJobsResponse = await res.json();
+      if (data.error) throw new Error(`bdjobs ${kw}: ${data.error}`);
+      return [...(data.premiumData ?? []), ...(data.data ?? [])];
+    })
+  );
+  const seen = new Set<string>();
+  const out: Circular[] = [];
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    for (const it of s.value) {
+      if (!it?.Jobid || seen.has(it.Jobid)) continue;
+      seen.add(it.Jobid);
+      out.push(mapBdjobsCircular(it));
+    }
+  }
+  if (settled.every((s) => s.status === "rejected")) throw new Error("bdjobs: all keyword requests failed");
+  return out;
+}
+
+/* ---------------- Skill Jobs (studio.skill.jobs API, JSON) ---------------- */
+type SkillJob = {
+  id: number; slug: string; title: string;
+  company_info?: { name?: string }; company_name?: string;
+  location?: string; division?: string; end_date?: string; created_at?: string;
+  level?: string; type?: string; workplace?: string;
+};
+
+async function fetchSkillJobsCirculars(signal?: AbortSignal): Promise<Circular[]> {
+  const res = await fetch("https://studio.skill.jobs/api/job_search/?limit=80", {
+    headers: { "User-Agent": "SandhanBot/1.0", Accept: "application/json" },
+    cache: "no-store",
+    signal
+  });
+  if (!res.ok) throw new Error(`Skill Jobs: HTTP ${res.status}`);
+  const data = await res.json();
+  const items: SkillJob[] = (data?.results ?? []).filter((j: SkillJob) => j && j.slug);
+  return items.map((j) => {
+    const company = j.company_info?.name || j.company_name || null;
+    const text = `${j.title} ${company ?? ""} ${j.level ?? ""} ${j.type ?? ""}`;
+    return {
+      source: "Skill Jobs",
+      source_ref: String(j.id),
+      title: cleanTitle(j.title) || "Job circular",
+      organization: company ? cleanTitle(company) : null,
+      type: classify(text),
+      location: j.location || j.division || null,
+      deadline: dateOnlyOrNull(j.end_date),
+      published_at: isoOrNull(j.created_at),
+      apply_link: `https://skill.jobs/jobs/${j.slug}`,
+      image_url: null,
+      excerpt: null
+    } as Circular;
+  });
+}
+
+/** All source adapters for the circular cron. Add more here (JSON-safe only;
+ *  no DOMParser — this runs in a Node route, not the browser). */
 export async function collectCirculars(signal?: AbortSignal): Promise<Circular[]> {
-  const settled = await Promise.allSettled([fetchBDJobsCareersCirculars(100, signal)]);
+  const settled = await Promise.allSettled([
+    fetchBDJobsCareersCirculars(3, signal),
+    fetchBdjobsCirculars(signal),
+    fetchSkillJobsCirculars(signal)
+  ]);
   const out: Circular[] = [];
   const seen = new Set<string>();
+  const seenRole = new Set<string>();
+  const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   for (const s of settled) {
     if (s.status !== "fulfilled") continue;
     for (const c of s.value) {
       const key = `${c.source}:${c.source_ref}`;
       if (seen.has(key)) continue;
+      // cross-source dedup by title@organization
+      const role = `${norm(c.title)}@${norm(c.organization ?? "")}`;
+      if (c.organization && seenRole.has(role)) continue;
       seen.add(key);
+      if (c.organization) seenRole.add(role);
       out.push(c);
     }
   }
