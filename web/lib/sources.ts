@@ -1160,7 +1160,7 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
 
 export type ProgressUpdate = { jobs: Job[]; statuses: SourceStatus[]; done: boolean; background: boolean };
 
-const MAX_JOBS = 1500;
+const MAX_JOBS = 2500;
 
 function isAbort(e: unknown): boolean {
   return e instanceof DOMException ? e.name === "AbortError" : (e as Error)?.name === "AbortError";

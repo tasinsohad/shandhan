@@ -25,6 +25,7 @@ const REGIONS = ["All", "Bangladesh", "USA", "Canada", "EU", "Australia", "Remot
 const CATEGORIES = ["All", "Software Engineering", "AI & Automation", "Data & Analytics", "DevOps & Cloud", "Design", "Product", "Marketing", "Sales", "Customer Support", "Operations & HR", "Finance & Legal", "General"];
 const SOURCES = ["All", ...SOURCE_NAMES];
 const WORKMODES = ["All", "Remote", "Hybrid", "Onsite"];
+const PAGE_SIZE = 40; // how many result cards to render per scroll batch
 
 type Sort = "relevance" | "newest" | "match";
 
@@ -83,6 +84,9 @@ function Inner() {
   const { user } = useAuth();
   const { profile, complete: profileComplete } = useProfile();
   const abortRef = useRef<AbortController | null>(null);
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const listRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   const run = useCallback(async (q: string) => {
     abortRef.current?.abort();
@@ -185,6 +189,27 @@ function Inner() {
     () => visible.find((j) => j.id === selectedId) ?? visible[0] ?? null,
     [visible, selectedId]
   );
+
+  // Infinite scroll: render one batch, grow as the sentinel scrolls into view.
+  // Reset to the first batch whenever the result context changes.
+  useEffect(() => { setShown(PAGE_SIZE); }, [activeQuery, region, category, source, mode, sort, showSaved, where]);
+  useEffect(() => {
+    const root = listRef.current;
+    const sentinel = sentinelRef.current;
+    if (!root || !sentinel) return;
+    const bump = () => setShown((s) => (s < visible.length ? Math.min(s + PAGE_SIZE, visible.length) : s));
+    const io = new IntersectionObserver(
+      (entries) => { if (entries[0].isIntersecting) bump(); },
+      { root, rootMargin: "600px" }
+    );
+    io.observe(sentinel);
+    // Scroll-handler fallback in case the observer misses on an inner scroll area.
+    const onScroll = () => {
+      if (root.scrollTop + root.clientHeight >= root.scrollHeight - 700) bump();
+    };
+    root.addEventListener("scroll", onScroll, { passive: true });
+    return () => { io.disconnect(); root.removeEventListener("scroll", onScroll); };
+  }, [visible.length, shown]);
 
   const hasFailures = statuses.some((s) => s.state === "failed");
   const allFailed = statuses.length > 0 && statuses.every((s) => s.state === "failed");
@@ -355,7 +380,7 @@ function Inner() {
             {/* List + detail */}
             <div className="themed grid overflow-hidden rounded-[14px] border border-line bg-surface lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[460px_minmax(0,1fr)]">
               {/* List */}
-              <div className="pane-scroll max-h-[64vh] overflow-y-auto border-b border-line lg:max-h-[calc(100vh-13rem)] lg:border-b-0 lg:border-r">
+              <div ref={listRef} className="pane-scroll max-h-[64vh] overflow-y-auto border-b border-line lg:max-h-[calc(100vh-13rem)] lg:border-b-0 lg:border-r">
                 {loading && jobs.length === 0 && !allFailed && <JobListSkeleton rows={7} />}
 
                 {allFailed && (
@@ -392,13 +417,20 @@ function Inner() {
                   </div>
                 )}
 
-                {visible.map((j) => (
+                {visible.slice(0, shown).map((j) => (
                   <JobCard
                     key={j.id} job={j} active={selected?.id === j.id} saved={isSaved(j.id)}
                     onSelect={() => selectJob(j.id)} onToggleSave={() => toggle(j)} showSave={!!user}
                     match={matches.get(j.id)}
                   />
                 ))}
+
+                {shown < visible.length && (
+                  <div ref={sentinelRef} className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-faint">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-faint" />
+                    Loading more…
+                  </div>
+                )}
 
                 {collecting && visible.length > 0 && (
                   <div className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-muted">
