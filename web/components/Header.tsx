@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
+import { supabase } from "../lib/supabase";
 import { Logo } from "./Logo";
 import { BookmarkIcon, BriefcaseIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
@@ -44,7 +45,29 @@ export function Header({
 }) {
   const { user, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [newCirculars, setNewCirculars] = useState(0);
   const close = () => setMenuOpen(false);
+
+  // Count circulars first seen since the user last opened the Circulars feed.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!supabase) return;
+      let seen = 0;
+      try { const s = localStorage.getItem("sandhan-circulars-seen"); seen = s ? Number(s) : 0; } catch {}
+      const since = new Date(Number.isFinite(seen) ? seen : 0).toISOString();
+      const { count } = await supabase.from("circulars").select("id", { count: "exact", head: true }).gt("first_seen_at", since);
+      if (active) setNewCirculars(count ?? 0);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const CircularBadge = () =>
+    newCirculars > 0 ? (
+      <span className="ml-1.5 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-none text-brand-contrast">
+        {newCirculars > 9 ? "9+" : newCirculars}
+      </span>
+    ) : null;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -64,7 +87,7 @@ export function Header({
         {/* Centered nav (desktop) */}
         <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 md:flex" aria-label="Primary">
           <PillLink active={!showSaved} onClick={onShowSearch}>Find jobs</PillLink>
-          <PillLink href="/circulars">Circulars</PillLink>
+          <PillLink href="/circulars">Circulars<CircularBadge /></PillLink>
           {user && (
             <PillLink active={showSaved} onClick={onToggleSaved}>
               Saved{savedCount > 0 ? ` (${savedCount})` : ""}
@@ -130,7 +153,7 @@ export function Header({
                 Find jobs
               </MenuRow>
               <MenuRow icon={<BriefcaseIcon size={19} />} href="/circulars" onClick={close}>
-                Circulars
+                Circulars<CircularBadge />
               </MenuRow>
               {user && (
                 <MenuRow icon={<BookmarkIcon size={19} />} active={showSaved} onClick={() => { onToggleSaved(); close(); }}>

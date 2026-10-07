@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { collectCirculars } from "../../../../lib/circulars";
 
 // Scheduled collector for Bangladesh job circulars. Vercel Cron (or any
@@ -11,6 +11,52 @@ export const maxDuration = 60;
 
 const RETENTION_DAYS = 30;     // no-deadline circulars age out after this
 const DEADLINE_GRACE_DAYS = 7; // keep circulars this long after their deadline
+const TELEGRAM_BATCH = 8;      // max new circulars posted to Telegram per run
+
+function esc(s: string) {
+  return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Broadcast the newest not-yet-notified circulars to a Telegram channel, then
+ *  mark the whole backlog notified so it isn't re-posted. No-op unless
+ *  TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. */
+async function notifyTelegram(db: SupabaseClient<any>): Promise<number> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return 0;
+
+  const { data } = await db
+    .from("circulars")
+    .select("title, organization, type, deadline, apply_link")
+    .is("notified_at", null)
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("first_seen_at", { ascending: false })
+    .limit(TELEGRAM_BATCH);
+  const fresh = (data ?? []) as Array<{ title: string; organization: string | null; type: string; deadline: string | null; apply_link: string }>;
+
+  let sent = 0;
+  for (const c of fresh) {
+    const lines = [
+      `🆕 <b>${esc(c.title)}</b>`,
+      c.organization ? esc(c.organization) : "",
+      `#${c.type}${c.deadline ? ` · 🗓 closes ${c.deadline}` : ""}`,
+      c.apply_link
+    ].filter(Boolean);
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: lines.join("\n"), parse_mode: "HTML", disable_web_page_preview: false })
+      });
+      if (res.ok) sent++;
+    } catch { /* ignore a single failed post */ }
+    await new Promise((r) => setTimeout(r, 300)); // stay under Telegram rate limits
+  }
+
+  // Clear the whole unnotified backlog so old circulars aren't posted later.
+  await db.from("circulars").update({ notified_at: new Date().toISOString() }).is("notified_at", null);
+  return sent;
+}
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -24,7 +70,7 @@ export async function GET(req: Request) {
   if (!url || !serviceKey) {
     return Response.json({ error: "Supabase service credentials not configured" }, { status: 500 });
   }
-  const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const db = createClient<any>(url, serviceKey, { auth: { persistSession: false } });
 
   try {
     const circulars = await collectCirculars();
@@ -44,7 +90,9 @@ export async function GET(req: Request) {
     const aged = await db.from("circulars").delete({ count: "exact" }).is("deadline", null).lt("first_seen_at", ageCut);
     const pruned = (expired.count ?? 0) + (aged.count ?? 0);
 
-    return Response.json({ ok: true, fetched: circulars.length, upserted, pruned });
+    const notified = await notifyTelegram(db);
+
+    return Response.json({ ok: true, fetched: circulars.length, upserted, pruned, notified });
   } catch (e) {
     return Response.json({ ok: false, error: e instanceof Error ? e.message : "cron failed" }, { status: 502 });
   }

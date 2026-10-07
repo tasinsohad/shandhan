@@ -63,6 +63,7 @@ export default function CircularsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [newSince, setNewSince] = useState(0);
 
   const load = useCallback(async (reset: boolean) => {
     if (!supabase) { setError("Circulars are not available right now."); setLoading(false); return; }
@@ -86,6 +87,18 @@ export default function CircularsPage() {
   // reload from scratch when the filter changes
   useEffect(() => { setRows([]); setDone(false); load(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [filter]);
 
+  // count what's new since the last visit, then mark this visit as "seen"
+  useEffect(() => {
+    let prev = 0;
+    try { const s = localStorage.getItem("sandhan-circulars-seen"); prev = s ? Number(s) : 0; localStorage.setItem("sandhan-circulars-seen", String(Date.now())); } catch {}
+    if (!supabase || !prev) return;
+    const client = supabase;
+    (async () => {
+      const { count } = await client.from("circulars").select("id", { count: "exact", head: true }).gt("first_seen_at", new Date(prev).toISOString());
+      setNewSince(count ?? 0);
+    })();
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
@@ -105,6 +118,12 @@ export default function CircularsPage() {
         <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed text-muted">
           Government, bank, NGO, company and newspaper circulars, tracked and kept fresh. Tap any circular to open the original notice and apply.
         </p>
+
+        {newSince > 0 && (
+          <div className="mt-4 rounded-xl border border-brand/25 bg-brand-soft px-4 py-2.5 text-[13px] font-semibold text-brand-ink">
+            🆕 {newSince} new {newSince === 1 ? "circular" : "circulars"} since your last visit
+          </div>
+        )}
 
         {/* Type filter */}
         <div className="mt-5 flex flex-wrap gap-2">
