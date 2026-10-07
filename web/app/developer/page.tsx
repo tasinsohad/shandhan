@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { PageHeader } from "../../components/PageHeader";
 import { LogoMark } from "../../components/Logo";
 import { SOURCE_NAMES } from "../../lib/sources";
-import { ArrowLeftIcon, ExternalIcon, MapPinIcon } from "../../components/icons";
+import { ExternalIcon, MapPinIcon } from "../../components/icons";
 
 /* ----------------------------------------------------------------------------
  * Edit this block to customize the developer page. Empty links are hidden.
@@ -84,20 +85,7 @@ export default function DeveloperPage() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* top bar */}
-      <header className="themed sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
-        <div className="mx-auto flex h-[60px] max-w-[920px] items-center gap-3 px-4 sm:px-7">
-          <Link href="/" className="focus-ring flex items-center gap-2.5 rounded-lg">
-            <LogoMark size={28} />
-            <span className="text-[16px] font-extrabold tracking-[-0.03em] text-ink">Sandhan</span>
-          </Link>
-          <Link
-            href="/"
-            className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-2"
-          >
-            <ArrowLeftIcon size={15} /> Back to jobs
-          </Link>
-        </div>
-      </header>
+      <PageHeader />
 
       <main className="mx-auto w-full max-w-[920px] flex-1 px-4 py-8 sm:px-7 sm:py-9">
         {/* profile hero */}

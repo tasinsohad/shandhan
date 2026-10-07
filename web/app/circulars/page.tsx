@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import { CIRCULAR_TYPES, CIRCULAR_TYPE_LABELS, type CircularType } from "../../lib/circulars";
-import { LogoMark } from "../../components/Logo";
-import { ExternalIcon, MapPinIcon, SearchIcon, AlertIcon } from "../../components/icons";
+import { PageHeader } from "../../components/PageHeader";
+import { ExternalIcon, MapPinIcon, AlertIcon } from "../../components/icons";
 
 type Row = {
   id: number; source: string; title: string; organization: string | null; type: CircularType;
@@ -101,17 +101,7 @@ export default function CircularsPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-bg">
-      <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4 sm:px-6">
-          <Link href="/" className="focus-ring flex items-center gap-2.5 rounded-lg">
-            <LogoMark size={28} />
-            <span className="text-[17px] font-bold tracking-[-0.02em] text-ink">Sandhan</span>
-          </Link>
-          <Link href="/" className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-2">
-            <SearchIcon size={15} /> Search jobs
-          </Link>
-        </div>
-      </header>
+      <PageHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-7 sm:px-6 sm:py-9">
         <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">Job circulars — Bangladesh</h1>

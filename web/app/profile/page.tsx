@@ -10,8 +10,8 @@ import {
 import type { WorkMode } from "../../lib/parse";
 import { useSavedJobs } from "../../lib/store";
 import { supabase } from "../../lib/supabase";
-import { LogoMark } from "../../components/Logo";
-import { ArrowLeftIcon, XIcon, CheckIcon, SpinnerIcon, LogOutIcon } from "../../components/icons";
+import { PageHeader } from "../../components/PageHeader";
+import { XIcon, CheckIcon, SpinnerIcon, LogOutIcon } from "../../components/icons";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -160,17 +160,7 @@ export default function ProfilePage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4 sm:px-6">
-          <Link href="/" className="focus-ring flex items-center gap-2.5 rounded-lg">
-            <LogoMark size={28} />
-            <span className="text-[17px] font-bold tracking-[-0.02em] text-ink">Sandhan</span>
-          </Link>
-          <Link href="/" className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-2">
-            <ArrowLeftIcon size={15} /> Back to jobs
-          </Link>
-        </div>
-      </header>
+      <PageHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-10">
         <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">Your profile</h1>

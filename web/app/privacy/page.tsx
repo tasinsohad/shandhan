@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LogoMark } from "../../components/Logo";
-import { ArrowLeftIcon } from "../../components/icons";
+import { PageHeader } from "../../components/PageHeader";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — Sandhan",
@@ -18,17 +17,7 @@ function P({ children }: { children: React.ReactNode }) {
 export default function PrivacyPage() {
   return (
     <div className="flex min-h-screen flex-col bg-bg">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4 sm:px-6">
-          <Link href="/" className="focus-ring flex items-center gap-2.5 rounded-lg">
-            <LogoMark size={28} />
-            <span className="text-[17px] font-bold tracking-[-0.02em] text-ink">Sandhan</span>
-          </Link>
-          <Link href="/" className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-2">
-            <ArrowLeftIcon size={15} /> Back
-          </Link>
-        </div>
-      </header>
+      <PageHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">Privacy Policy</h1>
