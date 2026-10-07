@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { collectCirculars } from "../../../../lib/circulars";
+import { runCircularAlerts } from "../../../../lib/alertsRun";
 
 // Scheduled collector for Bangladesh job circulars. Vercel Cron (or any
 // scheduler) calls this with `Authorization: Bearer ${CRON_SECRET}`. It fetches
@@ -92,7 +93,10 @@ export async function GET(req: Request) {
 
     const notified = await notifyTelegram(db);
 
-    return Response.json({ ok: true, fetched: circulars.length, upserted, pruned, notified });
+    // Email opted-in users whose profile matches the freshly collected circulars.
+    const alerts = await runCircularAlerts(db).catch((e) => ({ ok: false, reason: e instanceof Error ? e.message : "failed", optedIn: 0, emailed: 0, items: 0 }));
+
+    return Response.json({ ok: true, fetched: circulars.length, upserted, pruned, notified, alerts });
   } catch (e) {
     return Response.json({ ok: false, error: e instanceof Error ? e.message : "cron failed" }, { status: 502 });
   }

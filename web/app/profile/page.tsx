@@ -216,6 +216,31 @@ export default function ProfilePage() {
             <Field label={t("profile.categories")}><ChipMulti options={PROFILE_CATEGORIES} value={form.categories} onChange={(v) => set("categories", v)} /></Field>
           </Section>
 
+          <Section title={t("alerts.title")} desc={t("alerts.desc")}>
+            {user ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.emailAlerts}
+                onClick={() => set("emailAlerts", !form.emailAlerts)}
+                className="focus-ring flex w-full items-center gap-3 rounded-xl border border-line bg-bg px-4 py-3 text-left transition-colors hover:bg-surface-2"
+              >
+                <span
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${form.emailAlerts ? "bg-brand" : "bg-line"}`}
+                  aria-hidden
+                >
+                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${form.emailAlerts ? "translate-x-[22px]" : "translate-x-[2px]"}`} />
+                </span>
+                <span className="min-w-0 flex-1 text-[13.5px] font-medium text-ink">{t("alerts.toggle")}</span>
+                <span className={`text-[12px] font-bold ${form.emailAlerts ? "text-brand-ink" : "text-faint"}`}>
+                  {form.emailAlerts ? t("alerts.on") : t("alerts.off")}
+                </span>
+              </button>
+            ) : (
+              <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-[13px] text-muted">{t("alerts.signInNote")}</p>
+            )}
+          </Section>
+
           <div className="sticky bottom-0 flex items-center gap-3 rounded-2xl border border-line bg-surface/90 p-3 backdrop-blur">
             <span className={`text-[12.5px] ${err ? "font-semibold text-danger" : "text-muted"}`}>
               {err

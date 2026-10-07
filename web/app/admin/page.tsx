@@ -10,6 +10,7 @@ type Metrics = {
   circularsByType: Array<{ key: string; count: number }>;
   circularsBySource: Array<{ key: string; count: number }>;
   users: Array<{ id: string; email: string; created_at: string; last_sign_in_at: string | null; confirmed: boolean }>;
+  email: { configured: boolean; optedIn: number };
 };
 
 async function authToken(): Promise<string> {
@@ -56,6 +57,10 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
   const [runMsg, setRunMsg] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [testMsg, setTestMsg] = useState<string | null>(null);
+  const [runningAlerts, setRunningAlerts] = useState(false);
+  const [alertsMsg, setAlertsMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -83,6 +88,24 @@ export default function AdminPage() {
     setRunning(false);
     setRunMsg(res.ok ? `Collected ${j.fetched}, pruned ${j.pruned}.` : (j.error || "Failed"));
     if (res.ok) load();
+  };
+
+  const sendTest = async () => {
+    setTesting(true); setTestMsg(null);
+    const res = await fetch("/api/admin/send-test", { method: "POST", headers: { Authorization: `Bearer ${await authToken()}` } });
+    const j = await res.json().catch(() => ({}));
+    setTesting(false);
+    setTestMsg(res.ok ? `Sent a test email to ${j.to}.` : (j.error || "Failed"));
+  };
+
+  const runAlerts = async () => {
+    setRunningAlerts(true); setAlertsMsg(null);
+    const res = await fetch("/api/admin/run-alerts", { method: "POST", headers: { Authorization: `Bearer ${await authToken()}` } });
+    const j = await res.json().catch(() => ({}));
+    setRunningAlerts(false);
+    if (!res.ok) setAlertsMsg(j.error || "Failed");
+    else if (j.reason === "email_not_configured") setAlertsMsg("Email isn’t configured yet.");
+    else setAlertsMsg(`Matched ${j.optedIn} opted-in user(s); emailed ${j.emailed} (${j.items} item(s)).`);
   };
 
   const header = (
@@ -190,7 +213,40 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <p className="mt-4 text-[12px] text-faint">Email match-alerts settings are coming next — this is where you’ll configure and test them.</p>
+            <div className="mt-4 rounded-[14px] border border-line bg-surface p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-bold text-ink">Email alerts</span>
+                    {metrics.email.configured ? (
+                      <span className="rounded-md bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success">Gmail connected</span>
+                    ) : (
+                      <span className="rounded-md bg-danger/10 px-2 py-0.5 text-[11px] font-bold text-danger">Not configured</span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 text-[12.5px] text-muted">
+                    {metrics.email.optedIn} user(s) opted in. Job alerts fire when a signed-in user searches; circular alerts run daily.
+                  </div>
+                </div>
+                <div className="ml-auto flex flex-wrap gap-2">
+                  <button onClick={sendTest} disabled={testing || !metrics.email.configured} className="focus-ring inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-[13px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
+                    {testing && <SpinnerIcon size={14} className="animate-spin" />} Send test email
+                  </button>
+                  <button onClick={runAlerts} disabled={runningAlerts || !metrics.email.configured} className="focus-ring inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white hover:opacity-85 disabled:opacity-50">
+                    {runningAlerts && <SpinnerIcon size={14} className="animate-spin" />} Run circular alerts now
+                  </button>
+                </div>
+              </div>
+              {(testMsg || alertsMsg) && (
+                <p className="mt-2 text-[12.5px] text-muted">{testMsg || alertsMsg}</p>
+              )}
+              {!metrics.email.configured && (
+                <p className="mt-2 rounded-lg bg-surface-2 px-3 py-2 text-[12px] leading-5 text-muted">
+                  To enable, set <code className="font-mono text-[11.5px] text-ink">GMAIL_USER</code> (the full Gmail address) and{" "}
+                  <code className="font-mono text-[11.5px] text-ink">GMAIL_APP_PASSWORD</code> (a Google “App password”) in your Vercel project env, then redeploy.
+                </p>
+              )}
+            </div>
           </>
         )}
       </main>

@@ -1,4 +1,5 @@
 import { verifyAdmin, adminDb } from "../../../../lib/admin";
+import { emailConfigured } from "../../../../lib/email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,12 +10,13 @@ export async function GET(req: Request) {
 
   const db = adminDb();
   try {
-    const [profiles, saved, circulars, circMeta, users] = await Promise.all([
+    const [profiles, saved, circulars, circMeta, users, profData] = await Promise.all([
       db.from("profiles").select("*", { count: "exact", head: true }),
       db.from("saved_jobs").select("*", { count: "exact", head: true }),
       db.from("circulars").select("*", { count: "exact", head: true }),
       db.from("circulars").select("type,source,notified_at,first_seen_at"),
-      db.auth.admin.listUsers({ page: 1, perPage: 1000 })
+      db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      db.from("profiles").select("data").limit(5000)
     ]);
 
     const rows = (circMeta.data ?? []) as Array<{ type: string; source: string; notified_at: string | null; first_seen_at: string }>;
@@ -35,6 +37,8 @@ export async function GET(req: Request) {
     }));
     userList.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
 
+    const optedIn = ((profData.data ?? []) as Array<{ data: any }>).filter((r) => r?.data?.emailAlerts === true).length;
+
     return Response.json({
       counts: {
         users: userList.length,
@@ -45,7 +49,8 @@ export async function GET(req: Request) {
       },
       circularsByType: tally("type"),
       circularsBySource: tally("source"),
-      users: userList.slice(0, 100)
+      users: userList.slice(0, 100),
+      email: { configured: emailConfigured(), optedIn }
     });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : "metrics failed" }, { status: 500 });

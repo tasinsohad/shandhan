@@ -9,6 +9,7 @@ import { queryRelevance } from "../lib/parse";
 import { useSavedJobs } from "../lib/store";
 import { useProfile } from "../lib/profile";
 import { matchJob, type MatchResult } from "../lib/match";
+import { supabase } from "../lib/supabase";
 
 import { Header } from "../components/Header";
 import { Hero } from "../components/Hero";
@@ -29,6 +30,29 @@ const WORKMODES = ["All", "Remote", "Hybrid", "Onsite"];
 const PAGE_SIZE = 40; // how many result cards to render per scroll batch
 
 type Sort = "relevance" | "newest" | "match";
+
+/** Hand a completed search's results to the server so it can email every
+ *  opted-in user whose profile matches. Signed-in callers only (the token gates
+ *  the fan-out); best-effort and never blocks the UI. */
+async function ingestForAlerts(jobs: Job[]): Promise<void> {
+  try {
+    if (!supabase || jobs.length === 0) return;
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    const payload = jobs.slice(0, 400).map((j) => ({
+      id: j.id, title: j.title, company: j.company, location: j.location, region: j.region,
+      category: j.category, workMode: j.workMode, tech_tags: j.tech_tags, salary: j.salary,
+      posted: j.posted, ts: j.ts, source: j.source, apply_link: j.apply_link, snippet: j.snippet
+    }));
+    await fetch("/api/alerts/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jobs: payload }),
+      keepalive: true
+    });
+  } catch { /* best-effort: alerts never affect the search UX */ }
+}
 
 function countBy(jobs: Job[], key: "region" | "category" | "source" | "workMode"): Record<string, number> {
   const m: Record<string, number> = {};
@@ -98,9 +122,11 @@ function Inner() {
     setStatuses([]); setElapsed(0); setStarted(true); setSelectedId(null); setActiveQuery(q.trim());
     const t0 = Date.now();
     const timer = window.setInterval(() => setElapsed((Date.now() - t0) / 1000), 200);
+    let latest: Job[] = [];
     try {
       await searchJobsProgressive(q, (u) => {
         if (ctrl.signal.aborted) return;
+        latest = u.jobs;
         setJobs([...u.jobs]);
         setStatuses(u.statuses);
         if (u.background) { setLoading(false); setCollecting(true); }
@@ -114,6 +140,9 @@ function Inner() {
       window.clearInterval(timer);
       setElapsed((Date.now() - t0) / 1000);
       setLoading(false); setCollecting(false);
+      // Feed the fresh results to profile-matched email alerts (signed-in only;
+      // matches against every opted-in user, server-side). Best-effort.
+      if (!ctrl.signal.aborted) void ingestForAlerts(latest);
     }
   }, []);
 

@@ -21,11 +21,14 @@ export type Profile = {
   categories: string[];
   workModes: WorkMode[];
   regions: string[];
+  // notifications
+  emailAlerts: boolean;   // email me when a new job/circular matches this profile
 };
 
 export const EMPTY_PROFILE: Profile = {
   fullName: "", location: "", headline: "", experienceLevel: "", yearsExperience: "",
-  education: "", skills: [], desiredTitles: [], categories: [], workModes: [], regions: []
+  education: "", skills: [], desiredTitles: [], categories: [], workModes: [], regions: [],
+  emailAlerts: false
 };
 
 export const EXP_LEVELS: ExpLevel[] = ["Intern", "Entry", "Mid", "Senior", "Lead"];
