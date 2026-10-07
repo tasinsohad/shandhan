@@ -92,7 +92,11 @@ export default function DeveloperPage() {
       <main className="mx-auto w-full max-w-[920px] flex-1 px-4 py-8 sm:px-7 sm:py-9">
         {/* profile hero */}
         <section className="themed overflow-hidden rounded-[18px] border border-line bg-surface">
-          <div className="h-[104px] bg-ink" />
+          <div
+            className="h-[120px] bg-ink bg-cover bg-center"
+            style={{ backgroundImage: "url('/developer-cover.jpg')" }}
+            aria-hidden
+          />
           <div className="px-5 pb-7 sm:px-8">
             <div className="-mt-[58px] flex items-end gap-4">
               <Avatar />
