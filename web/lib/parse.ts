@@ -192,16 +192,17 @@ export function matchesAnyWord(hay: string, query: string): boolean {
   return words.some((w) => h.includes(w));
 }
 
-/** Does the query match the job's TITLE, skills, or company? (Not the long
- *  description — matching the body produces noisy, irrelevant results.)
- *  A search for "sales" returns roles with "sales" in the title/skills/company. */
+/** Does the query match the job's title, skills, company, OR description?
+ *  This mirrors how the source sites' own search works (full-text), so Sandhan
+ *  surfaces as many matches as they do; `queryRelevance` still ranks title
+ *  matches first, keeping the most relevant roles on top. */
 export function matchesJobQuery(
-  job: { title: string; company: string; tech_tags: string[] },
+  job: { title: string; company: string; tech_tags: string[]; snippet?: string },
   query: string
 ): boolean {
   const words = queryWords(query);
   if (words.length === 0) return true;
-  const hay = `${job.title} ${job.tech_tags.join(" ")} ${job.company}`.toLowerCase();
+  const hay = `${job.title} ${job.tech_tags.join(" ")} ${job.company} ${job.snippet ?? ""}`.toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
