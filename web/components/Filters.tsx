@@ -1,20 +1,23 @@
 "use client";
 import { useState } from "react";
+import { useT } from "../lib/i18n";
 
 type Counts = Record<string, number>;
 
 const LIMIT = 6; // options shown per group before "Show more"
+const MODE_SET = new Set(["Remote", "Hybrid", "Onsite"]);
 
 function FacetGroup({
   title, options, selected, counts, onSelect
 }: {
   title: string; options: string[]; selected: string; counts: Counts; onSelect: (v: string) => void;
 }) {
+  const { t } = useT();
   const [expanded, setExpanded] = useState(false);
-  // Only show "All", the current selection, and options that actually have results.
   const visible = options.filter((o) => o === "All" || o === selected || (counts[o] ?? 0) > 0);
   const shown = expanded ? visible : visible.slice(0, LIMIT);
   const hidden = visible.length - shown.length;
+  const label = (opt: string) => (opt === "All" ? t("opt.All") : MODE_SET.has(opt) ? t(`mode.${opt}`) : opt);
 
   return (
     <div>
@@ -32,7 +35,7 @@ function FacetGroup({
                 isSel ? "bg-surface-2 font-semibold text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"
               }`}
             >
-              <span className="min-w-0 flex-1 truncate">{opt}</span>
+              <span className="min-w-0 flex-1 truncate">{label(opt)}</span>
               <span className={`tabular-nums text-[11.5px] ${isSel ? "text-muted" : "text-faint/80"}`}>{count.toLocaleString()}</span>
             </button>
           );
@@ -42,7 +45,7 @@ function FacetGroup({
             onClick={() => setExpanded((v) => !v)}
             className="focus-ring w-full rounded-lg px-2 py-1 text-left text-[12px] font-semibold text-brand-ink hover:bg-surface-2"
           >
-            {expanded ? "Show less" : `Show ${hidden} more`}
+            {expanded ? t("filters.showLess") : t("filters.showMore", { n: hidden })}
           </button>
         )}
       </div>
@@ -63,24 +66,25 @@ export function Filters({
   onRegion: (v: string) => void; onCategory: (v: string) => void; onSource: (v: string) => void; onMode: (v: string) => void;
   onClear: () => void; hasFailures: boolean;
 }) {
+  const { t } = useT();
   const dirty = region !== "All" || category !== "All" || source !== "All" || mode !== "All";
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between px-1">
-        <span className="px-1 text-[14px] font-bold text-ink">Filters</span>
+        <span className="px-1 text-[14px] font-bold text-ink">{t("filters.title")}</span>
         {dirty && (
           <button onClick={onClear} className="focus-ring rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-brand-ink hover:bg-brand-soft">
-            Clear all
+            {t("filters.clearAll")}
           </button>
         )}
       </div>
-      <FacetGroup title="Work mode" options={modes} selected={mode} counts={modeCounts} onSelect={onMode} />
-      <FacetGroup title="Region" options={regions} selected={region} counts={regionCounts} onSelect={onRegion} />
-      <FacetGroup title="Category" options={categories} selected={category} counts={categoryCounts} onSelect={onCategory} />
-      <FacetGroup title="Source" options={sources} selected={source} counts={sourceCounts} onSelect={onSource} />
+      <FacetGroup title={t("filters.workMode")} options={modes} selected={mode} counts={modeCounts} onSelect={onMode} />
+      <FacetGroup title={t("filters.region")} options={regions} selected={region} counts={regionCounts} onSelect={onRegion} />
+      <FacetGroup title={t("filters.category")} options={categories} selected={category} counts={categoryCounts} onSelect={onCategory} />
+      <FacetGroup title={t("filters.source")} options={sources} selected={source} counts={sourceCounts} onSelect={onSource} />
       {hasFailures && (
         <p className="rounded-lg bg-surface-2 px-2.5 py-2 text-[11.5px] leading-4 text-muted">
-          Some sources were unavailable — showing results from the rest.
+          {t("filters.unavailable")}
         </p>
       )}
     </div>

@@ -3,9 +3,11 @@ import { useState } from "react";
 import type { Job, WorkMode } from "../lib/parse";
 import { initials, isNew } from "../lib/parse";
 import { matchBand, type MatchResult } from "../lib/match";
+import { useT } from "../lib/i18n";
 import { BookmarkFilledIcon, BookmarkIcon } from "./icons";
 
 export function MatchChip({ score, size = "sm" }: { score: number; size?: "sm" | "md" }) {
+  const { t } = useT();
   const band = matchBand(score);
   const cls =
     band === "high" ? "bg-success-soft text-success"
@@ -15,7 +17,7 @@ export function MatchChip({ score, size = "sm" }: { score: number; size?: "sm" |
   return (
     <span className={`inline-flex items-center gap-1 rounded-md font-bold ${cls} ${pad}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
-      {score}% match
+      {score}% {t("chip.match")}
     </span>
   );
 }
@@ -75,6 +77,7 @@ export function JobCard({
 }: {
   job: Job; active: boolean; saved: boolean; onSelect: () => void; onToggleSave: () => void; showSave?: boolean; match?: MatchResult;
 }) {
+  const { t } = useT();
   const fresh = isNew(job.ts);
   return (
     <div
@@ -114,9 +117,9 @@ export function JobCard({
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {match && <MatchChip score={match.score} />}
             {match && match.score >= 70 && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-success-soft px-2 py-[3px] text-[11px] font-bold text-success">★ Recommended</span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-success-soft px-2 py-[3px] text-[11px] font-bold text-success">{t("chip.recommended")}</span>
             )}
-            {fresh && <NewPill />}
+            {fresh && <NewPill>{t("chip.new")}</NewPill>}
             {job.salary !== "Not disclosed" && <Chip tone="pay">{job.salary}</Chip>}
             <WorkModeBadge mode={job.workMode} />
             {!fresh && <Chip>{job.posted}</Chip>}

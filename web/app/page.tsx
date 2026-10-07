@@ -285,8 +285,8 @@ function Inner() {
         <div className="themed border-b border-line bg-surface">
           <div className="mx-auto flex max-w-[1600px] items-center gap-2 px-4 py-4">
             <BookmarkIcon size={18} className="text-ink" />
-            <h1 className="text-[18px] font-extrabold tracking-[-0.02em] text-ink">Saved roles</h1>
-            <span className="text-[13px] text-muted">{saved.length} {saved.length === 1 ? "role" : "roles"}</span>
+            <h1 className="text-[18px] font-extrabold tracking-[-0.02em] text-ink">{t("home.savedRoles")}</h1>
+            <span className="text-[13px] text-muted">{saved.length} {t("home.rolesWord")}</span>
           </div>
         </div>
       )}
@@ -361,8 +361,8 @@ function Inner() {
                 href="/profile"
                 className="focus-ring mb-3 flex items-center gap-2 rounded-xl border border-brand/25 bg-brand-soft px-4 py-3 text-[13px] font-semibold text-brand-ink transition-colors hover:bg-brand/10"
               >
-                ✨ Complete your profile to see how well each job matches you — skills, role, location &amp; more.
-                <span className="ml-auto shrink-0">Set up →</span>
+                ✨ {t("home.profileBanner")}
+                <span className="ml-auto shrink-0">{t("home.setup")}</span>
               </Link>
             )}
 
@@ -390,10 +390,10 @@ function Inner() {
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-danger/12 text-danger">
                       <AlertIcon size={22} />
                     </div>
-                    <p className="mt-3 text-[14px] font-semibold text-ink">Couldn’t reach the job boards</p>
-                    <p className="mt-1 max-w-[36ch] text-[13px] text-muted">Check your connection and try again — the sources are public and sometimes rate-limit.</p>
+                    <p className="mt-3 text-[14px] font-semibold text-ink">{t("home.couldntReach")}</p>
+                    <p className="mt-1 max-w-[36ch] text-[13px] text-muted">{t("home.couldntReachHint")}</p>
                     <button onClick={() => run(what)} className="focus-ring mt-4 rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-brand-contrast hover:bg-brand-hover">
-                      Retry search
+                      {t("home.retry")}
                     </button>
                   </div>
                 )}
@@ -404,16 +404,14 @@ function Inner() {
                       {showSaved ? <BookmarkIcon size={22} /> : <SearchIcon size={22} />}
                     </div>
                     <p className="mt-3 text-[14px] font-semibold text-ink">
-                      {showSaved ? "No saved roles yet" : "No roles match those filters"}
+                      {showSaved ? t("home.noSaved") : t("home.noMatch")}
                     </p>
                     <p className="mt-1 max-w-[38ch] text-[13px] text-muted">
-                      {showSaved
-                        ? "Tap the bookmark on any role to keep it here for later."
-                        : "Try a broader title, clear the location, or reset the filters."}
+                      {showSaved ? t("home.noSavedHint") : t("home.noMatchHint")}
                     </p>
                     {!showSaved && activeChips.length > 0 && (
                       <button onClick={clearFilters} className="focus-ring mt-4 rounded-lg border border-line px-4 py-2 text-[13px] font-medium text-ink hover:bg-surface-2">
-                        Clear filters
+                        {t("home.clearFilters")}
                       </button>
                     )}
                   </div>
@@ -430,14 +428,14 @@ function Inner() {
                 {shown < visible.length && (
                   <div ref={sentinelRef} className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-faint">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-faint" />
-                    Loading more…
+                    {t("home.loadingMore")}
                   </div>
                 )}
 
                 {collecting && visible.length > 0 && (
                   <div className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-muted">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />
-                    Scanning more sources…
+                    {t("home.scanning")}
                   </div>
                 )}
               </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "../../components/PageHeader";
 import { LogoMark } from "../../components/Logo";
 import { SOURCE_NAMES } from "../../lib/sources";
+import { useT } from "../../lib/i18n";
 import { ExternalIcon, MapPinIcon } from "../../components/icons";
 
 /* ----------------------------------------------------------------------------
@@ -82,6 +83,7 @@ function LinkButton({ href, label, primary }: { href: string; label: string; pri
 
 export default function DeveloperPage() {
   const { links } = DEV;
+  const { t } = useT();
   return (
     <div className="flex min-h-screen flex-col">
       {/* top bar */}
@@ -126,7 +128,7 @@ export default function DeveloperPage() {
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           {/* skills */}
           <section className="themed rounded-2xl border border-line bg-surface p-6">
-            <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Works with</h2>
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">{t("dev.worksWith")}</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {DEV.skills.map((s) => (
                 <span key={s} className="rounded-full bg-surface-2 px-3 py-1.5 text-[12.5px] font-medium text-ink">
@@ -138,11 +140,11 @@ export default function DeveloperPage() {
 
           {/* contact */}
           <section className="themed rounded-2xl border border-line bg-surface p-6">
-            <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Get in touch</h2>
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">{t("dev.getInTouch")}</h2>
             <dl className="mt-3.5 divide-y divide-line text-[13.5px] [&>div]:py-2.5 [&>div:first-child]:pt-0">
               {links.email && (
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-muted">Email</dt>
+                  <dt className="text-muted">{t("dev.email")}</dt>
                   <dd><a href={`mailto:${links.email}`} className="font-semibold text-brand-ink hover:underline">{links.email}</a></dd>
                 </div>
               )}
@@ -154,7 +156,7 @@ export default function DeveloperPage() {
               )}
               {links.website && (
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-muted">Website</dt>
+                  <dt className="text-muted">{t("dev.website")}</dt>
                   <dd><a href={links.website} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink hover:underline">corevibeai.com</a></dd>
                 </div>
               )}
@@ -171,28 +173,25 @@ export default function DeveloperPage() {
                 Sandhan <span className="font-bengali text-[15px] font-medium tracking-normal text-brand-ink">সন্ধান</span>
               </h2>
               <p className="mt-1.5 max-w-[66ch] text-pretty text-[14px] leading-6 text-muted">
-                A free, no-account job search that queries {SOURCE_NAMES.length} public boards in parallel — right in your
-                browser — then dedupes and streams the results. Filter by work mode, region, category and source; save
-                roles for later.
+                {t("dev.sandhanDesc", { n: SOURCE_NAMES.length })}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-faint">
-                <span className="font-medium text-muted">{SOURCE_NAMES.length} sources:</span>
+                <span className="font-medium text-muted">{t("dev.sourcesLabel", { n: SOURCE_NAMES.length })}</span>
                 {SOURCE_NAMES.map((s, i) => (
                   <span key={s}>{s}{i < SOURCE_NAMES.length - 1 ? " ·" : ""}</span>
                 ))}
               </div>
               <Link href="/" className="focus-ring mt-4 inline-flex items-center gap-1.5 rounded-[9px] bg-brand px-[18px] py-2.5 text-[13.5px] font-bold text-brand-contrast hover:bg-brand-hover">
-                Open Sandhan
+                {t("dev.open")}
               </Link>
             </div>
           </div>
         </section>
 
         <div className="mt-7 border-t border-line pt-5 text-center text-[12px] leading-5 text-faint">
-          <p>© {new Date().getFullYear()} Sandhan · Developed by <span className="font-medium text-muted">{DEV.name}</span>. All rights reserved.</p>
+          <p>{t("dev.copyright", { year: new Date().getFullYear(), name: DEV.name })}</p>
           <p className="mx-auto mt-1 max-w-[60ch]">
-            Sandhan aggregates job listings from public job boards; all listings and trademarks remain the property of their
-            respective owners. This site is an independent project and is not affiliated with any company or board listed.
+            {t("dev.disclaimer")}
           </p>
         </div>
       </main>

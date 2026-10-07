@@ -4,16 +4,18 @@ import type { Job } from "../lib/parse";
 import { isNew } from "../lib/parse";
 import type { MatchResult } from "../lib/match";
 import { Avatar, MatchChip, NewPill, WorkModeBadge } from "./JobCard";
+import { useT } from "../lib/i18n";
 import { ArrowLeftIcon, BookmarkFilledIcon, BookmarkIcon, CheckIcon, ChevronDownIcon, ExternalIcon, LockIcon, MapPinIcon, XIcon } from "./icons";
 
 function BackBar({ onBack }: { onBack: () => void }) {
+  const { t } = useT();
   return (
     <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur">
       <button
         onClick={onBack}
         className="focus-ring flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2"
       >
-        <ArrowLeftIcon size={16} /> Back to results
+        <ArrowLeftIcon size={16} /> {t("detail.back")}
       </button>
     </div>
   );
@@ -21,6 +23,7 @@ function BackBar({ onBack }: { onBack: () => void }) {
 
 /** Shown to logged-out users instead of the full detail/apply. */
 export function LockedDetail({ job, onCreateAccount, onBack }: { job: Job | null; onCreateAccount: () => void; onBack?: () => void }) {
+  const { t } = useT();
   return (
     <div className="flex h-full flex-col">
       {onBack && <BackBar onBack={onBack} />}
@@ -28,22 +31,22 @@ export function LockedDetail({ job, onCreateAccount, onBack }: { job: Job | null
         <div className="flex h-14 w-14 items-center justify-center rounded-[14px] bg-surface-2 text-ink">
           <LockIcon size={26} />
         </div>
-        <h2 className="mt-5 text-[20px] font-extrabold tracking-[-0.02em] text-ink">Create a free account to open this role</h2>
+        <h2 className="mt-5 text-[20px] font-extrabold tracking-[-0.02em] text-ink">{t("locked.title")}</h2>
         {job && (
           <p className="mt-1.5 text-[13.5px] text-muted">
             <span className="font-semibold text-ink">{job.title}</span> · {job.company}
           </p>
         )}
         <p className="mt-3 max-w-[42ch] text-pretty text-[13.5px] leading-6 text-muted">
-          Sign up free to open full job details, company info, and the apply link — for every role on every board.
+          {t("locked.body")}
         </p>
         <button
           onClick={onCreateAccount}
           className="focus-ring mt-6 inline-flex items-center justify-center rounded-[10px] bg-brand px-6 py-3 text-[14.5px] font-bold text-brand-contrast transition-colors hover:bg-brand-hover"
         >
-          Create free account
+          {t("locked.cta")}
         </button>
-        <p className="mt-2.5 text-[12px] text-faint">Browsing &amp; searching are free — no account needed.</p>
+        <p className="mt-2.5 text-[12px] text-faint">{t("locked.freeNote")}</p>
       </div>
     </div>
   );
@@ -64,6 +67,7 @@ export function JobDetail({
   job: Job | null; saved: boolean; onToggleSave: () => void; onBack?: () => void; match?: MatchResult;
 }) {
   const [matchOpen, setMatchOpen] = useState(false);
+  const { t } = useT();
 
   if (!job) {
     return (
@@ -71,7 +75,7 @@ export function JobDetail({
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface-2 text-muted">
           <MapPinIcon size={22} />
         </div>
-        <p className="mt-3 text-[13px] text-muted">Select a role to see the details.</p>
+        <p className="mt-3 text-[13px] text-muted">{t("detail.select")}</p>
       </div>
     );
   }
@@ -100,7 +104,7 @@ export function JobDetail({
             rel="noreferrer"
             className="focus-ring inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2.5 text-[14.5px] font-bold text-brand-contrast transition-colors hover:bg-brand-hover sm:flex-none sm:px-6"
           >
-            Apply now <ExternalIcon size={15} strokeWidth={2.2} />
+            {t("detail.apply")} <ExternalIcon size={15} strokeWidth={2.2} />
           </a>
           <button
             onClick={onToggleSave}
@@ -109,13 +113,13 @@ export function JobDetail({
             }`}
           >
             {saved ? <BookmarkFilledIcon size={16} /> : <BookmarkIcon size={16} />}
-            {saved ? "Saved" : "Save"}
+            {saved ? t("detail.saved") : t("detail.save")}
           </button>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
           <WorkModeBadge mode={job.workMode} size="md" />
-          {fresh && <NewPill size="md">New today</NewPill>}
+          {fresh && <NewPill size="md">{t("detail.newToday")}</NewPill>}
           {job.salary !== "Not disclosed" && (
             <span className="inline-flex items-center rounded-md bg-success-soft px-2.5 py-1 text-[12.5px] font-semibold text-success">
               {job.salary}
@@ -124,10 +128,10 @@ export function JobDetail({
         </div>
 
         <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <MetaRow label="Posted" value={job.posted} />
-          <MetaRow label="Region" value={job.region} />
-          <MetaRow label="Category" value={job.category} />
-          <MetaRow label="Source" value={job.source} />
+          <MetaRow label={t("detail.posted")} value={job.posted} />
+          <MetaRow label={t("detail.region")} value={job.region} />
+          <MetaRow label={t("detail.category")} value={job.category} />
+          <MetaRow label={t("detail.source")} value={job.source} />
         </dl>
 
         {match && (
@@ -139,29 +143,29 @@ export function JobDetail({
               className="focus-ring flex w-full items-center gap-2.5 p-4 text-left"
             >
               <MatchChip score={match.score} size="md" />
-              <span className="text-[13px] font-bold text-ink">How you match</span>
+              <span className="text-[13px] font-bold text-ink">{t("detail.howMatch")}</span>
               <ChevronDownIcon size={18} className={`ml-auto shrink-0 text-faint transition-transform ${matchOpen ? "rotate-180" : ""}`} />
             </button>
             {matchOpen && (
               <div className="grid gap-4 px-4 pb-4 sm:grid-cols-2">
                 <div>
-                  <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-success">What fits</div>
+                  <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-success">{t("detail.whatFits")}</div>
                   <ul className="mt-2 space-y-1.5">
                     {match.matched.length ? match.matched.slice(0, 10).map((m) => (
                       <li key={m} className="flex items-start gap-1.5 text-[13px] text-ink">
                         <CheckIcon size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-success" /> {m}
                       </li>
-                    )) : <li className="text-[13px] text-muted">No direct matches yet.</li>}
+                    )) : <li className="text-[13px] text-muted">{t("detail.noMatches")}</li>}
                   </ul>
                 </div>
                 <div>
-                  <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-faint">Gaps</div>
+                  <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-faint">{t("detail.gaps")}</div>
                   <ul className="mt-2 space-y-1.5">
                     {match.missing.length ? match.missing.slice(0, 10).map((m) => (
                       <li key={m} className="flex items-start gap-1.5 text-[13px] text-muted">
                         <XIcon size={14} strokeWidth={2.4} className="mt-0.5 shrink-0 text-faint" /> {m}
                       </li>
-                    )) : <li className="text-[13px] text-muted">Nothing missing — great fit.</li>}
+                    )) : <li className="text-[13px] text-muted">{t("detail.noGaps")}</li>}
                   </ul>
                 </div>
               </div>
@@ -171,11 +175,11 @@ export function JobDetail({
 
         {job.tech_tags.length > 0 && (
           <div className="mt-5">
-            <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Skills &amp; stack</div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">{t("detail.skills")}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {job.tech_tags.map((t) => (
-                <span key={t} className="rounded-[7px] bg-surface-2 px-2.5 py-1 text-[12.5px] font-medium text-ink">
-                  {t}
+              {job.tech_tags.map((tag) => (
+                <span key={tag} className="rounded-[7px] bg-surface-2 px-2.5 py-1 text-[12.5px] font-medium text-ink">
+                  {tag}
                 </span>
               ))}
             </div>
@@ -183,14 +187,14 @@ export function JobDetail({
         )}
 
         <div className="mt-5">
-          <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">About the role</div>
+          <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">{t("detail.about")}</div>
           <p className="mt-2 max-w-[70ch] text-pretty text-[14px] leading-7 text-ink/80">
-            {job.snippet || "No description preview available for this role. Open the posting to read the full details."}
+            {job.snippet || t("detail.noDesc")}
           </p>
         </div>
 
         <p className="mt-6 border-t border-line pt-4 text-[11.5px] text-faint">
-          From {job.source}. Always verify details on the employer’s page before applying.
+          {t("detail.sourceNote", { source: job.source })}
         </p>
       </div>
     </div>

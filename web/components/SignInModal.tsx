@@ -3,11 +3,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../lib/auth";
+import { useT } from "../lib/i18n";
 import { LogoMark } from "./Logo";
 import { SpinnerIcon, XIcon } from "./icons";
 
 export function SignInModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const { t } = useT();
   const { signIn, signUp, cloud } = useAuth();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
@@ -22,9 +24,9 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.includes("@")) { setError("Enter a valid email."); return; }
-    if (cloud && password.length < 6) { setError("Password must be at least 6 characters."); return; }
-    if (mode === "up" && !agreed) { setError("Please agree to the Terms of Use and Privacy Policy to continue."); return; }
+    if (!email.includes("@")) { setError(t("auth.invalidEmail")); return; }
+    if (cloud && password.length < 6) { setError(t("auth.pwShort")); return; }
+    if (mode === "up" && !agreed) { setError(t("auth.mustAgree")); return; }
     setBusy(true); setError(null);
     const res = mode === "up" ? await signUp(email, password) : await signIn(email, password);
     setBusy(false);
@@ -49,7 +51,7 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
           <LogoMark size={36} />
           <button
             onClick={close}
-            aria-label="Close"
+            aria-label={t("auth.close")}
             className="focus-ring -mr-1.5 -mt-1.5 rounded-lg p-1.5 text-faint transition-colors hover:bg-surface-2 hover:text-ink"
           >
             <XIcon size={18} />
@@ -57,17 +59,15 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
         </div>
 
         <h2 className="mt-4 text-[17px] font-bold text-ink">
-          {mode === "up" ? "Create your account" : "Welcome back"}
+          {mode === "up" ? t("auth.createTitle") : t("auth.welcome")}
         </h2>
         <p className="mt-1 text-[13px] leading-5 text-muted">
-          {cloud
-            ? "Save jobs and sync them across your devices."
-            : "A free local account — your saved jobs stay in this browser."}
+          {cloud ? t("auth.cloudSub") : t("auth.localSub")}
         </p>
 
         <form className="mt-4 space-y-3" onSubmit={submit}>
           <div>
-            <label htmlFor="auth-email" className="text-[12px] font-medium text-muted">Email</label>
+            <label htmlFor="auth-email" className="text-[12px] font-medium text-muted">{t("auth.email")}</label>
             <input
               id="auth-email"
               autoFocus
@@ -82,7 +82,7 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
 
           {cloud && (
             <div>
-              <label htmlFor="auth-password" className="text-[12px] font-medium text-muted">Password</label>
+              <label htmlFor="auth-password" className="text-[12px] font-medium text-muted">{t("auth.password")}</label>
               <input
                 id="auth-password"
                 type="password"
@@ -90,7 +90,7 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder={t("auth.pwPh")}
                 className="focus-ring mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-[14px] text-ink outline-none transition-colors placeholder:text-faint focus:border-brand"
               />
             </div>
@@ -105,10 +105,10 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
                 className="focus-ring mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-brand"
               />
               <span>
-                I agree to the{" "}
-                <Link href="/terms" target="_blank" className="font-semibold text-brand-ink hover:underline">Terms of Use</Link>{" "}
-                and{" "}
-                <Link href="/privacy" target="_blank" className="font-semibold text-brand-ink hover:underline">Privacy Policy</Link>.
+                {t("auth.agreePre")}{" "}
+                <Link href="/terms" target="_blank" className="font-semibold text-brand-ink hover:underline">{t("legal.terms")}</Link>{" "}
+                {t("auth.agreeMid")}{" "}
+                <Link href="/privacy" target="_blank" className="font-semibold text-brand-ink hover:underline">{t("legal.privacy")}</Link>.
               </span>
             </label>
           )}
@@ -122,18 +122,18 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
             className="focus-ring flex w-full items-center justify-center gap-2 rounded-lg bg-brand py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             {busy && <SpinnerIcon size={15} className="animate-spin" />}
-            {mode === "up" ? "Create account" : "Sign in"}
+            {mode === "up" ? t("auth.createBtn") : t("auth.signIn")}
           </button>
         </form>
 
         {cloud && (
           <p className="mt-3 text-center text-[13px] text-muted">
-            {mode === "up" ? "Already have an account?" : "New here?"}{" "}
+            {mode === "up" ? t("auth.haveAccount") : t("auth.newHere")}{" "}
             <button
               onClick={() => { setMode(mode === "up" ? "in" : "up"); setError(null); }}
               className="focus-ring rounded font-semibold text-brand-ink hover:underline"
             >
-              {mode === "up" ? "Sign in" : "Create one"}
+              {mode === "up" ? t("auth.signIn") : t("auth.createOne")}
             </button>
           </p>
         )}

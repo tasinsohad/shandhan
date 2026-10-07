@@ -11,6 +11,7 @@ import type { WorkMode } from "../../lib/parse";
 import { useSavedJobs } from "../../lib/store";
 import { supabase } from "../../lib/supabase";
 import { PageHeader } from "../../components/PageHeader";
+import { useT } from "../../lib/i18n";
 import { XIcon, CheckIcon, SpinnerIcon, LogOutIcon } from "../../components/icons";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -94,6 +95,7 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { t } = useT();
   const { user, signOut } = useAuth();
   const { profile, save, loaded } = useProfile();
   const { saved } = useSavedJobs();
@@ -163,29 +165,28 @@ export default function ProfilePage() {
       <PageHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-10">
-        <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">Your profile</h1>
+        <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">{t("profile.title")}</h1>
         <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed text-muted">
-          Tell us about yourself and what you’re looking for. Sandhan uses this to score how well each job matches you —
-          every result shows a match % and what fits or is missing. {user ? "" : "Sign in to sync it across devices."}
+          {t("profile.intro")} {user ? "" : t("profile.introSync")}
         </p>
 
         {!ready ? (
           <div className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-24 text-[13px] text-muted">
-            <SpinnerIcon size={16} className="animate-spin" /> Loading your profile…
+            <SpinnerIcon size={16} className="animate-spin" /> {t("profile.loading")}
           </div>
         ) : (
         <form className="mt-6 space-y-5" onSubmit={onSave}>
-          <Section title="Personal details">
+          <Section title={t("profile.personal")}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Full name"><input className={inputCls} value={form.fullName} onChange={(e) => set("fullName", e.target.value)} placeholder="Your name" /></Field>
-              <Field label="Location"><input className={inputCls} value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="City, country" /></Field>
+              <Field label={t("profile.fullName")}><input className={inputCls} value={form.fullName} onChange={(e) => set("fullName", e.target.value)} placeholder={t("profile.fullNamePh")} /></Field>
+              <Field label={t("profile.location")}><input className={inputCls} value={form.location} onChange={(e) => set("location", e.target.value)} placeholder={t("profile.locationPh")} /></Field>
             </div>
           </Section>
 
-          <Section title="Professional" desc="Your current or target role and experience.">
-            <Field label="Headline" hint="current or target title"><input className={inputCls} value={form.headline} onChange={(e) => set("headline", e.target.value)} placeholder="e.g. Frontend Developer" /></Field>
+          <Section title={t("profile.professional")} desc={t("profile.professionalDesc")}>
+            <Field label={t("profile.headline")} hint={t("profile.headlineHint")}><input className={inputCls} value={form.headline} onChange={(e) => set("headline", e.target.value)} placeholder={t("profile.headlinePh")} /></Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Experience level">
+              <Field label={t("profile.expLevel")}>
                 <div className="flex flex-wrap gap-2">
                   {EXP_LEVELS.map((lv) => (
                     <button key={lv} type="button" onClick={() => set("experienceLevel", form.experienceLevel === lv ? "" : lv as ExpLevel)}
@@ -196,36 +197,36 @@ export default function ProfilePage() {
                   ))}
                 </div>
               </Field>
-              <Field label="Years of experience"><input className={inputCls} value={form.yearsExperience} onChange={(e) => set("yearsExperience", e.target.value)} placeholder="e.g. 3" inputMode="numeric" /></Field>
+              <Field label={t("profile.years")}><input className={inputCls} value={form.yearsExperience} onChange={(e) => set("yearsExperience", e.target.value)} placeholder={t("profile.yearsPh")} inputMode="numeric" /></Field>
             </div>
-            <Field label="Roles you want" hint="press Enter to add"><TagInput value={form.desiredTitles} onChange={(v) => set("desiredTitles", v)} placeholder="e.g. Software Engineer, Product Designer" /></Field>
+            <Field label={t("profile.roles")} hint={t("profile.enterToAdd")}><TagInput value={form.desiredTitles} onChange={(v) => set("desiredTitles", v)} placeholder={t("profile.rolesPh")} /></Field>
           </Section>
 
-          <Section title="Education">
-            <Field label="Highest education"><input className={inputCls} value={form.education} onChange={(e) => set("education", e.target.value)} placeholder="e.g. BSc in CSE — University of Chittagong" /></Field>
+          <Section title={t("profile.education")}>
+            <Field label={t("profile.highestEdu")}><input className={inputCls} value={form.education} onChange={(e) => set("education", e.target.value)} placeholder={t("profile.eduPh")} /></Field>
           </Section>
 
-          <Section title="Skills" desc="The biggest factor in matching — add the skills and tools you work with.">
-            <Field label="Skills" hint="press Enter to add"><TagInput value={form.skills} onChange={(v) => set("skills", v)} placeholder="e.g. React, TypeScript, Figma, SQL, SEO" /></Field>
+          <Section title={t("profile.skills")} desc={t("profile.skillsDesc")}>
+            <Field label={t("profile.skills")} hint={t("profile.enterToAdd")}><TagInput value={form.skills} onChange={(v) => set("skills", v)} placeholder={t("profile.skillsPh")} /></Field>
           </Section>
 
-          <Section title="Preferences" desc="What you want in your next role.">
-            <Field label="Work mode"><ChipMulti options={PROFILE_WORKMODES} value={form.workModes} onChange={(v) => set("workModes", v as WorkMode[])} /></Field>
-            <Field label="Preferred regions"><ChipMulti options={PROFILE_REGIONS} value={form.regions} onChange={(v) => set("regions", v)} /></Field>
-            <Field label="Categories"><ChipMulti options={PROFILE_CATEGORIES} value={form.categories} onChange={(v) => set("categories", v)} /></Field>
+          <Section title={t("profile.prefs")} desc={t("profile.prefsDesc")}>
+            <Field label={t("profile.workMode")}><ChipMulti options={PROFILE_WORKMODES} value={form.workModes} onChange={(v) => set("workModes", v as WorkMode[])} /></Field>
+            <Field label={t("profile.regions")}><ChipMulti options={PROFILE_REGIONS} value={form.regions} onChange={(v) => set("regions", v)} /></Field>
+            <Field label={t("profile.categories")}><ChipMulti options={PROFILE_CATEGORIES} value={form.categories} onChange={(v) => set("categories", v)} /></Field>
           </Section>
 
           <div className="sticky bottom-0 flex items-center gap-3 rounded-2xl border border-line bg-surface/90 p-3 backdrop-blur">
             <span className={`text-[12.5px] ${err ? "font-semibold text-danger" : "text-muted"}`}>
               {err
-                ? `Couldn’t save to your account: ${err}`
+                ? t("profile.saveErr", { err })
                 : form.skills.length || form.desiredTitles.length
-                  ? "Ready — this powers your match scores."
-                  : "Add a few skills to enable match scores."}
+                  ? t("profile.ready")
+                  : t("profile.addSkills")}
             </span>
             <button disabled={busy || done} className="focus-ring ml-auto inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-[14px] font-semibold text-brand-contrast transition-colors hover:bg-brand-hover disabled:opacity-60">
               {busy ? <SpinnerIcon size={15} className="animate-spin" /> : done ? <CheckIcon size={15} /> : null}
-              {done ? "Saved" : "Save profile"}
+              {done ? t("profile.saved") : t("profile.save")}
             </button>
           </div>
         </form>
@@ -233,10 +234,10 @@ export default function ProfilePage() {
 
         {ready && (
           <section className="mt-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
-            <h2 className="text-[15px] font-bold text-ink">Your data</h2>
+            <h2 className="text-[15px] font-bold text-ink">{t("profile.dataTitle")}</h2>
             <p className="mt-0.5 text-[13px] text-muted">
-              Download a copy of your data, or delete it. See our{" "}
-              <Link href="/privacy" className="font-semibold text-brand-ink hover:underline">Privacy Policy</Link>.
+              {t("profile.dataDesc")}{" "}
+              <Link href="/privacy" className="font-semibold text-brand-ink hover:underline">{t("legal.privacy")}</Link>.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
@@ -244,7 +245,7 @@ export default function ProfilePage() {
                 onClick={exportData}
                 className="focus-ring inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-[13.5px] font-semibold text-ink transition-colors hover:bg-surface-2"
               >
-                Export my data
+                {t("profile.export")}
               </button>
               {!confirmDelete ? (
                 <button
@@ -252,11 +253,11 @@ export default function ProfilePage() {
                   onClick={() => setConfirmDelete(true)}
                   className="focus-ring inline-flex items-center gap-2 rounded-lg border border-danger/30 px-4 py-2 text-[13.5px] font-semibold text-danger transition-colors hover:bg-danger/5"
                 >
-                  Delete my data
+                  {t("profile.delete")}
                 </button>
               ) : (
                 <span className="inline-flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] text-muted">Delete your profile &amp; saved jobs? This can’t be undone.</span>
+                  <span className="text-[13px] text-muted">{t("profile.deleteConfirm")}</span>
                   <button
                     type="button"
                     onClick={deleteData}
@@ -264,14 +265,14 @@ export default function ProfilePage() {
                     className="focus-ring inline-flex items-center gap-2 rounded-lg bg-danger px-4 py-2 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
                   >
                     {deleting ? <SpinnerIcon size={15} className="animate-spin" /> : <LogOutIcon size={15} />}
-                    {deleting ? "Deleting…" : "Confirm delete"}
+                    {deleting ? t("profile.deleting") : t("profile.confirmDelete")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
                     className="focus-ring rounded-lg px-3 py-2 text-[13.5px] font-medium text-muted transition-colors hover:text-ink"
                   >
-                    Cancel
+                    {t("profile.cancel")}
                   </button>
                 </span>
               )}
