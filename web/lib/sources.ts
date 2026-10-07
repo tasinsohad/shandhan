@@ -69,7 +69,7 @@ async function fetchArbeitnow(query: string, signal?: AbortSignal): Promise<Job[
     (j) => `${j.title} ${j.company_name} ${j.description ?? ""} ${(j.tags ?? []).join(" ")}`,
     query
   );
-  return filtered.slice(0, 150).map((j) => {
+  return filtered.slice(0, 280).map((j) => {
     const text = `${j.title} ${j.company_name} ${j.description ?? ""}`;
     const loc = j.remote ? `Remote — ${j.location || "Worldwide"}` : j.location || "—";
     return {
@@ -155,7 +155,7 @@ async function fetchRemoteOK(query: string, signal?: AbortSignal): Promise<Job[]
     (j) => `${j.position ?? ""} ${j.company ?? ""} ${(j.tags ?? []).join(" ")}`,
     query
   );
-  return filtered.slice(0, 150).map((j) => {
+  return filtered.slice(0, 280).map((j) => {
     const text = `${j.position ?? ""} ${j.company ?? ""} ${(j.tags ?? []).join(" ")} ${clean(j.description ?? "").slice(0, 200)}`;
     const rawLogo = j.company_logo || j.logo || "";
     const logo = rawLogo ? (rawLogo.startsWith("http") ? rawLogo : `https://remoteok.com${rawLogo}`) : undefined;
@@ -238,7 +238,7 @@ async function fetchJobicy(query: string, signal?: AbortSignal): Promise<Job[]> 
     (j) => `${j.jobTitle} ${j.companyName} ${(j.jobIndustry ?? []).join(" ")} ${j.jobExcerpt ?? ""}`,
     query
   );
-  return filtered.slice(0, 150).map(mapJobicyItem);
+  return filtered.slice(0, 280).map(mapJobicyItem);
 }
 
 /* ---------------- The Muse ---------------- */
@@ -295,7 +295,7 @@ async function fetchMuse(query: string, signal?: AbortSignal): Promise<Job[]> {
     (j) => `${j.name} ${j.company?.name ?? ""} ${(j.categories ?? []).map((c) => c.name).join(" ")} ${museLocation(j)} ${clean(j.contents ?? "", 300)}`,
     query
   );
-  return filtered.slice(0, 150).map(mapMuseItem);
+  return filtered.slice(0, 280).map(mapMuseItem);
 }
 
 /* ---------------- Greenhouse (curated company boards) ---------------- */
@@ -386,10 +386,10 @@ async function fetchGreenhouse(query: string, signal?: AbortSignal): Promise<Job
     if (s.status !== "fulfilled") continue;
     const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
       .sort((a, b) => b.ts - a.ts)
-      .slice(0, 18); // cap per company
+      .slice(0, 26); // cap per company
     out.push(...kept);
   }
-  return out.sort((a, b) => b.ts - a.ts).slice(0, 220);
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 340);
 }
 
 /* ---------------- Ashby (startup boards — onsite + remote) ---------------- */
@@ -456,10 +456,10 @@ async function fetchAshby(query: string, signal?: AbortSignal): Promise<Job[]> {
     if (s.status !== "fulfilled") continue;
     const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
       .sort((a, b) => b.ts - a.ts)
-      .slice(0, 18);
+      .slice(0, 26);
     out.push(...kept);
   }
-  return out.sort((a, b) => b.ts - a.ts).slice(0, 240);
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 360);
 }
 
 /* ---------------- Lever (company boards — onsite + remote) ---------------- */
@@ -522,10 +522,10 @@ async function fetchLever(query: string, signal?: AbortSignal): Promise<Job[]> {
     if (s.status !== "fulfilled") continue;
     const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
       .sort((a, b) => b.ts - a.ts)
-      .slice(0, 18);
+      .slice(0, 26);
     out.push(...kept);
   }
-  return out.sort((a, b) => b.ts - a.ts).slice(0, 150);
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 280);
 }
 
 /* ---------------- Himalayas (remote, via proxy) ---------------- */
@@ -595,7 +595,7 @@ async function fetchHimalayas(query: string, signal?: AbortSignal): Promise<Job[
     (j) => `${j.title} ${j.companyName ?? ""} ${(j.categories ?? []).join(" ")} ${j.excerpt ?? ""}`,
     query
   );
-  return filtered.slice(0, 150).map(mapHimalayas);
+  return filtered.slice(0, 280).map(mapHimalayas);
 }
 
 /* ---------------- We Work Remotely (RSS, via proxy) ---------------- */
@@ -645,7 +645,7 @@ async function fetchWWR(query: string, signal?: AbortSignal): Promise<Job[]> {
     const pub = get(el, "pubDate");
     return mapWWR(title, link, description, region, toTs(pub));
   }).filter((j) => j.apply_link);
-  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- Skill Jobs (Bangladesh, via proxy) ---------------- */
@@ -704,7 +704,7 @@ async function fetchSkillJobs(query: string, signal?: AbortSignal): Promise<Job[
   const data = await res.json();
   if (data?.error) throw new Error(`Skill Jobs: ${data.error}`);
   const items: SkillJob[] = (data?.results ?? []).filter((j: SkillJob) => j && j.slug);
-  return applyQueryFilter(items.map(mapSkillJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(items.map(mapSkillJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- Shared helpers for Bangladesh HTML/REST portals ---------------- */
@@ -799,7 +799,7 @@ async function fetchBDJobsCareers(query: string, signal?: AbortSignal): Promise<
   const data = await res.json();
   if (!Array.isArray(data)) throw new Error("BD Jobs Careers: unexpected response");
   const items = (data as WPPost[]).filter((p) => p && p.id && p.link);
-  return applyQueryFilter(items.map((p) => mapWPPost(p, "BD Jobs Careers")), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(items.map((p) => mapWPPost(p, "BD Jobs Careers")), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- BD-Career (circular cards, via proxy) ---------------- */
@@ -858,7 +858,7 @@ async function fetchBDCareer(query: string, signal?: AbortSignal): Promise<Job[]
       if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
     }
   }
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- job.com.bd (listing cards, via proxy) ---------------- */
@@ -902,7 +902,7 @@ async function fetchJobComBD(query: string, signal?: AbortSignal): Promise<Job[]
     const job = mapJobComBDCard(card);
     if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
   }
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- Chakrie (listing cards, via proxy) ---------------- */
@@ -948,7 +948,7 @@ async function fetchChakrie(query: string, signal?: AbortSignal): Promise<Job[]>
     const job = mapChakrieCard(card);
     if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
   }
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- MyJobs (homepage featured roles, via proxy) ---------------- */
@@ -1061,7 +1061,7 @@ async function fetchHackerNews(query: string, signal?: AbortSignal): Promise<Job
     } as Job;
   });
 
-  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- bdjobs (Bangladesh, via proxy) ---------------- */
@@ -1132,7 +1132,7 @@ async function fetchBDJobs(query: string, signal?: AbortSignal, onlySeeds?: stri
     }
   }
   if (settled.every((s) => s.status === "rejected")) throw new Error("bdjobs: all seed requests failed");
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 150);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
 /* ---------------- Progressive runner ---------------- */
@@ -1160,7 +1160,7 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
 
 export type ProgressUpdate = { jobs: Job[]; statuses: SourceStatus[]; done: boolean; background: boolean };
 
-const MAX_JOBS = 1000;
+const MAX_JOBS = 1500;
 
 function isAbort(e: unknown): boolean {
   return e instanceof DOMException ? e.name === "AbortError" : (e as Error)?.name === "AbortError";
@@ -1246,7 +1246,7 @@ export async function searchJobsProgressive(
   await eachLimit(bgSeeds, 3, async (seed) => {
     if (signal?.aborted) return;
     const startPg = pass1Seeds.has(seed) ? 2 : 1;
-    for (let pg = startPg; pg <= 6 && !signal?.aborted; pg++) {
+    for (let pg = startPg; pg <= 9 && !signal?.aborted; pg++) {
       let items: BDJobsItem[];
       try {
         items = await fetchBDSeed(seed, signal, pg);
@@ -1264,7 +1264,7 @@ export async function searchJobsProgressive(
   }, signal);
 
   // 2b. The Muse: a few more pages
-  for (let p = 7; p <= 16 && !signal?.aborted && collected.length < MAX_JOBS; p++) {
+  for (let p = 7; p <= 22 && !signal?.aborted && collected.length < MAX_JOBS; p++) {
     try {
       const items = await fetchMusePage(p, signal);
       const kept = applyQueryFilter(
@@ -1280,7 +1280,7 @@ export async function searchJobsProgressive(
 
   // 2c. Jobicy: follow cursor pages
   let cursor = jobicyCursor;
-  for (let page = 0; page < 5 && cursor && !signal?.aborted; page++) {
+  for (let page = 0; page < 8 && cursor && !signal?.aborted; page++) {
     try {
       const res = await fetchJobicyPage(cursor, signal);
       cursor = res.hasMore ? res.nextCursor : null;
@@ -1288,7 +1288,7 @@ export async function searchJobsProgressive(
         res.items,
         (j) => `${j.jobTitle} ${j.companyName} ${(j.jobIndustry ?? []).join(" ")} ${j.jobExcerpt ?? ""}`,
         query
-      ).slice(0, 150).map(mapJobicyItem);
+      ).slice(0, 280).map(mapJobicyItem);
       if (kept.length > 0) { collected.push(...kept); bump("Jobicy", kept.length); emit(false, true); }
     } catch (e) {
       if (isAbort(e)) break;
@@ -1297,7 +1297,7 @@ export async function searchJobsProgressive(
 
   // 2d. Himalayas: follow cursor pages
   let hcursor = himalayasCursor;
-  for (let page = 0; page < 4 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
+  for (let page = 0; page < 6 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
     try {
       const res = await fetchHimalayasPage(hcursor, signal);
       hcursor = res.nextCursor;
@@ -1305,7 +1305,7 @@ export async function searchJobsProgressive(
         res.items,
         (j) => `${j.title} ${j.companyName ?? ""} ${(j.categories ?? []).join(" ")} ${j.excerpt ?? ""}`,
         query
-      ).slice(0, 150).map(mapHimalayas);
+      ).slice(0, 280).map(mapHimalayas);
       if (kept.length > 0) { collected.push(...kept); bump("Himalayas", kept.length); emit(false, true); }
     } catch (e) {
       if (isAbort(e)) break;
