@@ -16,7 +16,7 @@ import { Hero } from "../components/Hero";
 import { SearchForm } from "../components/SearchForm";
 import { Filters } from "../components/Filters";
 import { JobCard } from "../components/JobCard";
-import { JobDetail, LockedDetail } from "../components/JobDetail";
+import { JobDetail } from "../components/JobDetail";
 import { SourceBar } from "../components/SourceBar";
 import { SignInModal } from "../components/SignInModal";
 import { JobListSkeleton, DetailSkeleton } from "../components/Skeletons";
@@ -194,8 +194,9 @@ function Inner() {
     return withAll(countBy(s, "source"), s.length);
   }, [base, region, category, mode]);
 
-  // Per-job match scores against the user's profile (only when it's set up).
-  const matchEnabled = Boolean(profileComplete && profile);
+  // Per-job match scores against the user's profile. Personalization is an
+  // account perk: signed-in with a complete profile. Anyone can search/apply.
+  const matchEnabled = Boolean(user && profileComplete && profile);
   const matches = useMemo(() => {
     const m = new Map<string, MatchResult>();
     if (matchEnabled && profile) for (const j of base) m.set(j.id, matchJob(j, profile));
@@ -473,10 +474,13 @@ function Inner() {
               <div className="hidden max-h-[calc(100vh-13rem)] lg:block">
                 {loading && jobs.length === 0 && !allFailed ? (
                   <DetailSkeleton />
-                ) : user ? (
-                  <JobDetail job={selected} saved={selected ? isSaved(selected.id) : false} onToggleSave={() => selected && toggle(selected)} match={selected ? matches.get(selected.id) : undefined} />
                 ) : (
-                  <LockedDetail job={selected} onCreateAccount={() => setSignInOpen(true)} />
+                  <JobDetail
+                    job={selected}
+                    saved={user && selected ? isSaved(selected.id) : false}
+                    onToggleSave={() => { if (!user) return setSignInOpen(true); if (selected) toggle(selected); }}
+                    match={user && selected ? matches.get(selected.id) : undefined}
+                  />
                 )}
               </div>
             </div>
@@ -505,11 +509,13 @@ function Inner() {
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setSheetOpen(false)} />
           <div className="themed absolute inset-x-0 bottom-0 top-10 animate-sheet-up overflow-hidden rounded-t-2xl border border-line bg-surface shadow-sheet">
-            {user ? (
-              <JobDetail job={selected} saved={isSaved(selected.id)} onToggleSave={() => toggle(selected)} onBack={() => setSheetOpen(false)} match={matches.get(selected.id)} />
-            ) : (
-              <LockedDetail job={selected} onCreateAccount={() => { setSheetOpen(false); setSignInOpen(true); }} onBack={() => setSheetOpen(false)} />
-            )}
+            <JobDetail
+              job={selected}
+              saved={user ? isSaved(selected.id) : false}
+              onToggleSave={() => { if (!user) { setSheetOpen(false); setSignInOpen(true); return; } toggle(selected); }}
+              onBack={() => setSheetOpen(false)}
+              match={user ? matches.get(selected.id) : undefined}
+            />
           </div>
         </div>
       )}
