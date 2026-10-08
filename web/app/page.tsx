@@ -263,7 +263,22 @@ function Inner() {
   const heroMode = !userSearched && !showSaved;
   const clearFilters = () => { setRegion("All"); setCategory("All"); setSource("All"); setMode("All"); setWhere(""); };
 
-  const selectJob = (id: string) => { setSelectedId(id); setSheetOpen(true); };
+  const selectJob = (id: string) => {
+    setSelectedId(id); setSheetOpen(true);
+    const j = visible.find((x) => x.id === id);
+    if (j) void track("job_open", { title: j.title.slice(0, 80), company: j.company.slice(0, 60), source: j.source });
+  };
+
+  // Record which filters people actually use (one event per change).
+  useEffect(() => {
+    if (!userSearched) return;
+    const on: Record<string, string> = {};
+    if (mode !== "All") on.mode = mode;
+    if (region !== "All") on.region = region;
+    if (category !== "All") on.category = category;
+    if (source !== "All") on.source = source;
+    if (Object.keys(on).length) void track("filter", on);
+  }, [mode, region, category, source, userSearched]);
 
   // keyboard navigation
   useEffect(() => {

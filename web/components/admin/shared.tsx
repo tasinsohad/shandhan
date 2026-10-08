@@ -28,14 +28,15 @@ export type AudienceStats = {
   by_type: { key: string; count: number }[];
   top_pages: { key: string; count: number }[];
 };
-export type RecentEvent = { id: number; type: string; path: string | null; meta: any; created_at: string; who: string };
+export type RecentEvent = { id: number; type: string; path: string | null; meta: any; created_at: string; who: string; anon?: boolean };
+export type Person = { key: string; who: string; anon: boolean; first: string; last: string; count: number; steps: RecentEvent[] };
 export type LiveStats = { minutes: number; visitors: number; users: number; pages: { key: string; count: number }[] };
-export type Insights = { stats: AudienceStats; live?: LiveStats | null; recent: RecentEvent[] };
+export type Insights = { stats: AudienceStats; live?: LiveStats | null; recent: RecentEvent[]; people?: Person[] };
 
 export const EVENT_LABELS: Record<string, string> = {
   page_view: "Page view", search: "Search", job_open: "Job opened", job_apply: "Apply clicked",
   job_save: "Job saved", cv_download: "CV downloaded", cv_ai: "CV AI used", circular_open: "Circular opened",
-  signin: "Sign in", signup: "Sign up", profile_save: "Profile saved", alerts_toggle: "Alerts toggled"
+  signin: "Sign in", signup: "Sign up", profile_save: "Profile saved", alerts_toggle: "Alerts toggled", filter: "Filter used"
 };
 export const eventLabel = (t: string) => EVENT_LABELS[t] ?? t;
 

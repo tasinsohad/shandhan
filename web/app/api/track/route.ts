@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED = new Set([
   "page_view", "search", "job_open", "job_apply", "job_save",
   "cv_download", "cv_ai", "circular_open", "signin", "signup",
-  "profile_save", "alerts_toggle"
+  "profile_save", "alerts_toggle", "filter"
 ]);
 
 export async function POST(req: Request) {

@@ -103,7 +103,7 @@ export function JobDetail({
             href={job.apply_link}
             target="_blank"
             rel="noreferrer"
-            onClick={() => void track("job_apply", { source: job.source })}
+            onClick={() => void track("job_apply", { source: job.source, title: job.title.slice(0, 80), company: job.company.slice(0, 60) })}
             className="focus-ring inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2.5 text-[14.5px] font-bold text-brand-contrast transition-colors hover:bg-brand-hover sm:flex-none sm:px-6"
           >
             {t("detail.apply")} <ExternalIcon size={15} strokeWidth={2.2} />
