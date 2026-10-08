@@ -10,6 +10,7 @@ import { useSavedJobs } from "../lib/store";
 import { useProfile } from "../lib/profile";
 import { matchJob, type MatchResult } from "../lib/match";
 import { supabase } from "../lib/supabase";
+import { track } from "../lib/track";
 
 import { Header } from "../components/Header";
 import { Hero } from "../components/Hero";
@@ -150,6 +151,7 @@ function Inner() {
 
   const doSearch = useCallback((q: string) => {
     setUserSearched(true); setShowSaved(false); setMobileFilters(false);
+    void track("search", { q: q.trim().slice(0, 100) });
     run(q);
   }, [run]);
 

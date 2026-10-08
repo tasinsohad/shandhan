@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { AuthProvider } from "../lib/auth";
 import { LangProvider } from "../lib/i18n";
 import { PWA } from "../components/PWA";
+import { ActivityTracker } from "../components/ActivityTracker";
 import "./globals.css";
 
 const sans = Plus_Jakarta_Sans({
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <LangProvider>
           <AuthProvider>{children}</AuthProvider>
           <PWA />
+          <ActivityTracker />
         </LangProvider>
         <Analytics />
       </body>

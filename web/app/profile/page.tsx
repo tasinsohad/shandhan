@@ -12,6 +12,7 @@ import { useSavedJobs } from "../../lib/store";
 import { supabase } from "../../lib/supabase";
 import { PageHeader } from "../../components/PageHeader";
 import { useT } from "../../lib/i18n";
+import { track } from "../../lib/track";
 import { XIcon, CheckIcon, SpinnerIcon, LogOutIcon } from "../../components/icons";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -125,6 +126,7 @@ export default function ProfilePage() {
     const { error } = await save(form);
     setBusy(false);
     if (error) { setErr(error); return; }
+    void track("profile_save", { emailAlerts: form.emailAlerts });
     setDone(true);
     setTimeout(() => router.push("/"), 700);
   };
@@ -147,6 +149,8 @@ export default function ProfilePage() {
         if (uid) {
           await supabase.from("saved_jobs").delete().eq("user_id", uid);
           await supabase.from("profiles").delete().eq("user_id", uid);
+          await supabase.from("cvs").delete().eq("user_id", uid);
+          await supabase.from("events").delete().eq("user_id", uid);
         }
       }
       try {

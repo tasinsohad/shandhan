@@ -4,6 +4,7 @@ import { useAuth } from "../../lib/auth";
 import { supabase } from "../../lib/supabase";
 import { LogoMark } from "../../components/Logo";
 import { AdminAI } from "../../components/AdminAI";
+import { AdminActivity } from "../../components/AdminActivity";
 import { SpinnerIcon, AlertIcon, LogOutIcon } from "../../components/icons";
 
 type Metrics = {
@@ -261,6 +262,7 @@ export default function AdminPage() {
               )}
             </div>
 
+            <AdminActivity />
             <AdminAI />
           </>
         )}

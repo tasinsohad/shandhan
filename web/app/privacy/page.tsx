@@ -54,6 +54,14 @@ function PrivacyEn() {
         consent to your data being processed on these services outside Bangladesh.
       </P>
 
+      <H>Usage &amp; activity</H>
+      <P>
+        To operate, secure, and improve Sandhan, we log basic in-app activity — such as pages visited, searches
+        run, and key actions (opening or applying to a listing, downloading a CV) — with timestamps. When you are
+        signed in this is associated with your account; otherwise it is tied only to an anonymous browser id. We
+        do not sell this data or use it for advertising, and it is covered by the same export/erase rights below.
+      </P>
+
       <H>Job listings and third parties</H>
       <P>
         The job listings shown on Sandhan are aggregated from public job boards and remain the property of
@@ -135,6 +143,14 @@ function PrivacyBn() {
         রো-লেভেল সিকিউরিটি দিয়ে সুরক্ষিত যাতে প্রতিটি অ্যাকাউন্ট কেবল নিজের তথ্যই দেখতে পারে। সামগ্রিক,
         পরিচয়হীন ব্যবহারের পরিসংখ্যান Vercel Analytics-এর মাধ্যমে সংগ্রহ করা হয়। সন্ধান ব্যবহার করে আপনি
         বাংলাদেশের বাইরে এসব সেবায় আপনার তথ্য প্রক্রিয়াকরণে সম্মতি দিচ্ছেন।
+      </P>
+
+      <H>ব্যবহার ও কার্যকলাপ</H>
+      <P>
+        সন্ধান পরিচালনা, সুরক্ষা ও উন্নত করতে আমরা অ্যাপের মৌলিক কার্যকলাপ লগ করি — যেমন কোন পেজ দেখা হয়েছে,
+        কী অনুসন্ধান করা হয়েছে, এবং গুরুত্বপূর্ণ পদক্ষেপ (কোনো তালিকা খোলা বা আবেদন, সিভি ডাউনলোড) — সময়সহ।
+        সাইন ইন অবস্থায় এটি আপনার অ্যাকাউন্টের সাথে যুক্ত থাকে; নইলে কেবল একটি পরিচয়হীন ব্রাউজার আইডির সাথে।
+        আমরা এই তথ্য বিক্রি করি না বা বিজ্ঞাপনে ব্যবহার করি না, এবং নিচের এক্সপোর্ট/মুছে ফেলার অধিকার এতেও প্রযোজ্য।
       </P>
 
       <H>চাকরির তালিকা ও তৃতীয় পক্ষ</H>

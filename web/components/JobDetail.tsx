@@ -5,6 +5,7 @@ import { isNew } from "../lib/parse";
 import type { MatchResult } from "../lib/match";
 import { Avatar, MatchChip, NewPill, WorkModeBadge } from "./JobCard";
 import { useT } from "../lib/i18n";
+import { track } from "../lib/track";
 import { ArrowLeftIcon, BookmarkFilledIcon, BookmarkIcon, CheckIcon, ChevronDownIcon, ExternalIcon, LockIcon, MapPinIcon, XIcon } from "./icons";
 
 function BackBar({ onBack }: { onBack: () => void }) {
@@ -102,6 +103,7 @@ export function JobDetail({
             href={job.apply_link}
             target="_blank"
             rel="noreferrer"
+            onClick={() => void track("job_apply", { source: job.source })}
             className="focus-ring inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2.5 text-[14.5px] font-bold text-brand-contrast transition-colors hover:bg-brand-hover sm:flex-none sm:px-6"
           >
             {t("detail.apply")} <ExternalIcon size={15} strokeWidth={2.2} />

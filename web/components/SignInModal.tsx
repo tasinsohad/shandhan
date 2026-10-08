@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
+import { track } from "../lib/track";
 import { LogoMark } from "./Logo";
 import { SpinnerIcon, XIcon } from "./icons";
 
@@ -31,6 +32,7 @@ export function SignInModal({ open, onClose }: { open: boolean; onClose: () => v
     const res = mode === "up" ? await signUp(email, password) : await signIn(email, password);
     setBusy(false);
     if (res.error) { setError(res.error); return; }
+    void track(mode === "up" ? "signup" : "signin");
     close();
     // new accounts go straight to profile setup so match scores work
     if (mode === "up") router.push("/profile");

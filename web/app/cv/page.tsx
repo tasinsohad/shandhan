@@ -7,6 +7,7 @@ import {
   useCV, prefillFromProfile, newExperience, newEducation, newProject,
   type CV, type CVExperience, type CVEducation, type CVProject
 } from "../../lib/cv";
+import { track } from "../../lib/track";
 import { PageHeader } from "../../components/PageHeader";
 import { SignInModal } from "../../components/SignInModal";
 import { CvPreview } from "../../components/CvPreview";
@@ -182,6 +183,7 @@ export default function CVPage() {
     try {
       const { downloadCV } = await import("../../lib/cvPdf");
       await downloadCV(form);
+      void track("cv_download", { template: form.template });
     } catch { setAiErr("Couldn’t generate the PDF. Please try again."); }
     setDownloading(false);
   };

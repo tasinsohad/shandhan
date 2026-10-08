@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabase";
 import { CIRCULAR_TYPES, type CircularType } from "../../lib/circulars";
 import { PageHeader } from "../../components/PageHeader";
 import { useT } from "../../lib/i18n";
+import { track } from "../../lib/track";
 import { ExternalIcon, MapPinIcon, AlertIcon } from "../../components/icons";
 
 type Row = {
@@ -163,6 +164,7 @@ export default function CircularsPage() {
               href={r.apply_link}
               target="_blank"
               rel="noreferrer"
+              onClick={() => void track("circular_open", { type: r.type })}
               className="group flex gap-3.5 border-b border-line px-4 py-4 transition-colors last:border-b-0 hover:bg-surface-2/60"
             >
               <Thumb row={r} />

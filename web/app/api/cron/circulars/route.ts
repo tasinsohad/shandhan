@@ -91,6 +91,12 @@ export async function GET(req: Request) {
     const aged = await db.from("circulars").delete({ count: "exact" }).is("deadline", null).lt("first_seen_at", ageCut);
     const pruned = (expired.count ?? 0) + (aged.count ?? 0);
 
+    // prune analytics events older than ~90 days
+    try {
+      const eventsCut = new Date(Date.now() - 90 * 864e5).toISOString();
+      await db.from("events").delete().lt("created_at", eventsCut);
+    } catch { /* non-fatal */ }
+
     const notified = await notifyTelegram(db);
 
     // Email opted-in users whose profile matches the freshly collected circulars.
