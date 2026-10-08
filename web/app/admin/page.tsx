@@ -60,6 +60,7 @@ export default function AdminPage() {
   const [runMsg, setRunMsg] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [testMsg, setTestMsg] = useState<string | null>(null);
+  const [testTo, setTestTo] = useState("");
   const [runningAlerts, setRunningAlerts] = useState(false);
   const [alertsMsg, setAlertsMsg] = useState<string | null>(null);
 
@@ -93,7 +94,11 @@ export default function AdminPage() {
 
   const sendTest = async () => {
     setTesting(true); setTestMsg(null);
-    const res = await fetch("/api/admin/send-test", { method: "POST", headers: { Authorization: `Bearer ${await authToken()}` } });
+    const res = await fetch("/api/admin/send-test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${await authToken()}` },
+      body: JSON.stringify({ to: testTo.trim() })
+    });
     const j = await res.json().catch(() => ({}));
     setTesting(false);
     setTestMsg(res.ok ? `Sent a test email to ${j.to}.` : (j.error || "Failed"));
@@ -229,7 +234,14 @@ export default function AdminPage() {
                     {metrics.email.optedIn} user(s) opted in. Job alerts fire when a signed-in user searches; circular alerts run daily.
                   </div>
                 </div>
-                <div className="ml-auto flex flex-wrap gap-2">
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <input
+                    value={testTo}
+                    onChange={(e) => setTestTo(e.target.value)}
+                    type="email"
+                    placeholder="test recipient (blank = you)"
+                    className="focus-ring w-[220px] rounded-lg border border-line bg-surface px-3 py-2 text-[12.5px] text-ink outline-none focus:border-brand"
+                  />
                   <button onClick={sendTest} disabled={testing || !metrics.email.configured} className="focus-ring inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-[13px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
                     {testing && <SpinnerIcon size={14} className="animate-spin" />} Send test email
                   </button>
