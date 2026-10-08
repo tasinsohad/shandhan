@@ -1,16 +1,19 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { useProfile } from "../../lib/profile";
 import { supabase } from "../../lib/supabase";
 import {
-  useCV, prefillFromProfile, newExperience, newEducation, newProject, CV_TEMPLATES,
-  type CV, type CVTemplate, type CVExperience, type CVEducation, type CVProject
+  useCV, prefillFromProfile, newExperience, newEducation, newProject,
+  type CV, type CVExperience, type CVEducation, type CVProject
 } from "../../lib/cv";
 import { PageHeader } from "../../components/PageHeader";
 import { SignInModal } from "../../components/SignInModal";
 import { CvPreview } from "../../components/CvPreview";
-import { PlusIcon, TrashIcon, DownloadIcon, SparkleIcon, SpinnerIcon, CheckIcon, XIcon, FileTextIcon } from "../../components/icons";
+import { CvTemplatePicker } from "../../components/CvTemplatePicker";
+import {
+  PlusIcon, TrashIcon, DownloadIcon, SparkleIcon, SpinnerIcon, CheckIcon, XIcon, FileTextIcon, ChevronDownIcon
+} from "../../components/icons";
 
 const input = "focus-ring w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13.5px] text-ink outline-none transition-colors placeholder:text-faint focus:border-brand";
 
@@ -20,27 +23,49 @@ async function sessionToken(): Promise<string> {
   return data.session?.access_token ?? "";
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
+  const j = i + dir;
+  if (j < 0 || j >= arr.length) return arr;
+  const copy = [...arr];
+  [copy[i], copy[j]] = [copy[j], copy[i]];
+  return copy;
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="text-[11.5px] font-semibold text-muted">{label}</span>
+      <span className="text-[11.5px] font-semibold text-muted">{label}{hint && <span className="ml-1.5 font-normal text-faint">{hint}</span>}</span>
       <div className="mt-1">{children}</div>
     </label>
   );
 }
 
-function Card({ title, desc, children, action }: { title: string; desc?: string; children: React.ReactNode; action?: React.ReactNode }) {
+function Card({ n, title, desc, children, action }: { n?: number; title: string; desc?: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-line bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-bold text-ink">{title}</h2>
-          {desc && <p className="mt-0.5 text-[12.5px] text-muted">{desc}</p>}
+        <div className="flex items-start gap-2.5">
+          {n != null && <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-white">{n}</span>}
+          <div>
+            <h2 className="text-[15px] font-bold text-ink">{title}</h2>
+            {desc && <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{desc}</p>}
+          </div>
         </div>
         {action}
       </div>
       <div className="mt-4 space-y-3">{children}</div>
     </section>
+  );
+}
+
+function RowTools({ onUp, onDown, onRemove, canUp, canDown }: { onUp: () => void; onDown: () => void; onRemove: () => void; canUp: boolean; canDown: boolean }) {
+  const btn = "focus-ring rounded-md p-1 text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-30";
+  return (
+    <div className="flex items-center gap-0.5">
+      <button type="button" onClick={onUp} disabled={!canUp} className={btn} aria-label="Move up"><ChevronDownIcon size={15} className="rotate-180" /></button>
+      <button type="button" onClick={onDown} disabled={!canDown} className={btn} aria-label="Move down"><ChevronDownIcon size={15} /></button>
+      <button type="button" onClick={onRemove} className="focus-ring rounded-md p-1 text-danger/70 transition-colors hover:bg-danger/10 hover:text-danger" aria-label="Remove"><TrashIcon size={15} /></button>
+    </div>
   );
 }
 
@@ -74,33 +99,58 @@ function TagField({ value, onChange, placeholder }: { value: string[]; onChange:
   );
 }
 
+function completeness(cv: CV): { pct: number; next: string | null } {
+  const checks: Array<[boolean, string]> = [
+    [!!cv.fullName.trim(), "Add your name"],
+    [!!cv.email.trim(), "Add your email"],
+    [!!cv.headline.trim(), "Add a headline"],
+    [!!cv.summary.trim(), "Write a summary"],
+    [cv.experience.some((e) => e.title && e.bullets.some(Boolean)), "Add experience with highlights"],
+    [cv.education.some((e) => e.degree), "Add your education"],
+    [cv.skills.length >= 3, "Add at least 3 skills"]
+  ];
+  const done = checks.filter(([ok]) => ok).length;
+  const next = checks.find(([ok]) => !ok)?.[1] ?? null;
+  return { pct: Math.round((done / checks.length) * 100), next };
+}
+
 export default function CVPage() {
   const { user, ready } = useAuth();
   const { profile } = useProfile();
   const { cv, save, loaded } = useCV();
   const [form, setForm] = useState<CV | null>(null);
-  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [downloading, setDownloading] = useState(false);
   const [aiBusy, setAiBusy] = useState<string | null>(null);
   const [aiErr, setAiErr] = useState<string | null>(null);
   const [signInOpen, setSignInOpen] = useState(false);
+  const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
+  const firstSave = useRef(true);
 
-  // Load existing CV, or seed from the profile. (Only relevant once signed in.)
   useEffect(() => {
     if (!user || !loaded || form) return;
-    if (cv) setForm(cv);
-    else setForm(prefillFromProfile(profile, user?.email ?? ""));
+    setForm(cv ?? prefillFromProfile(profile, user.email ?? ""));
   }, [user, loaded, cv, profile, form]);
+
+  // Debounced auto-save.
+  useEffect(() => {
+    if (!form || !user) return;
+    if (firstSave.current) { firstSave.current = false; return; }
+    setStatus("saving");
+    const id = window.setTimeout(async () => {
+      await save(form);
+      setStatus("saved");
+    }, 800);
+    return () => window.clearTimeout(id);
+  }, [form, user, save]);
 
   const LoadingShell = (
     <div className="flex min-h-screen flex-col"><PageHeader />
       <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-muted"><SpinnerIcon size={16} className="animate-spin" /> Loading…</div>
     </div>
   );
-
   if (!ready) return LoadingShell;
 
-  // CV builder requires an account.
   if (!user) {
     return (
       <div className="flex min-h-screen flex-col bg-bg">
@@ -120,19 +170,12 @@ export default function CVPage() {
       </div>
     );
   }
-
   if (!form) return LoadingShell;
 
   const set = <K extends keyof CV>(k: K, v: CV[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
   const updExp = (id: string, patch: Partial<CVExperience>) => set("experience", form.experience.map((e) => (e.id === id ? { ...e, ...patch } : e)));
   const updEdu = (id: string, patch: Partial<CVEducation>) => set("education", form.education.map((e) => (e.id === id ? { ...e, ...patch } : e)));
   const updProj = (id: string, patch: Partial<CVProject>) => set("projects", form.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-
-  const doSave = async () => {
-    const r = await save(form);
-    setSavedMsg(r.error ? r.error : user ? "Saved to your account" : "Saved on this device");
-    setTimeout(() => setSavedMsg(null), 2500);
-  };
 
   const doDownload = async () => {
     setDownloading(true);
@@ -142,8 +185,6 @@ export default function CVPage() {
     } catch { setAiErr("Couldn’t generate the PDF. Please try again."); }
     setDownloading(false);
   };
-
-  const prefill = () => setForm(prefillFromProfile(profile, user?.email ?? form.email));
 
   const aiSummary = async () => {
     setAiBusy("summary"); setAiErr(null);
@@ -175,6 +216,8 @@ export default function CVPage() {
     setAiBusy(null);
   };
 
+  const comp = completeness(form);
+
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <PageHeader />
@@ -183,20 +226,19 @@ export default function CVPage() {
       <div className="sticky top-16 z-20 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6">
           <h1 className="text-[15px] font-extrabold tracking-[-0.01em] text-ink">CV Builder</h1>
-          <div className="ml-1 flex flex-wrap gap-1">
-            {CV_TEMPLATES.map((tpl) => (
-              <button key={tpl.key} onClick={() => set("template", tpl.key as CVTemplate)} title={tpl.note}
-                className={`focus-ring rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors ${form.template === tpl.key ? "border-brand bg-brand text-brand-contrast" : "border-line text-muted hover:text-ink"}`}>
-                {tpl.label}
-              </button>
-            ))}
-          </div>
+          <span className="inline-flex items-center gap-1 text-[12px] text-muted">
+            {status === "saving" ? <><SpinnerIcon size={12} className="animate-spin" /> Saving…</> : status === "saved" ? <><CheckIcon size={13} className="text-success" /> Saved</> : null}
+          </span>
+
+          {/* mobile edit/preview toggle */}
           <div className="ml-auto flex items-center gap-2">
-            {savedMsg && <span className="text-[12px] font-medium text-success">{savedMsg}</span>}
-            <button onClick={prefill} className="focus-ring hidden rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-ink hover:bg-surface-2 sm:inline">From profile</button>
-            <button onClick={doSave} className="focus-ring rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-ink hover:bg-surface-2">Save</button>
+            <div className="flex rounded-lg border border-line p-0.5 lg:hidden">
+              {(["edit", "preview"] as const).map((v) => (
+                <button key={v} onClick={() => setMobileView(v)} className={`rounded-md px-2.5 py-1 text-[12px] font-semibold capitalize ${mobileView === v ? "bg-ink text-white" : "text-muted"}`}>{v}</button>
+              ))}
+            </div>
             <button onClick={doDownload} disabled={downloading} className="focus-ring inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-[12.5px] font-bold text-brand-contrast hover:bg-brand-hover disabled:opacity-60">
-              {downloading ? <SpinnerIcon size={14} className="animate-spin" /> : <DownloadIcon size={14} />} PDF
+              {downloading ? <SpinnerIcon size={14} className="animate-spin" /> : <DownloadIcon size={14} />} Download PDF
             </button>
           </div>
         </div>
@@ -204,24 +246,38 @@ export default function CVPage() {
 
       <main className="mx-auto grid w-full max-w-[1400px] flex-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-2">
         {/* Editor */}
-        <div className="space-y-4">
-          {aiErr && (
-            <div className="rounded-lg bg-danger/10 px-3 py-2 text-[12.5px] text-danger">{aiErr}</div>
-          )}
+        <div className={`space-y-4 ${mobileView === "preview" ? "hidden lg:block" : ""}`}>
+          {aiErr && <div className="rounded-lg bg-danger/10 px-3 py-2 text-[12.5px] text-danger">{aiErr}</div>}
 
-          <Card title="Contact">
+          {/* completeness */}
+          <div className="rounded-2xl border border-line bg-surface p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[12.5px] font-bold text-ink">CV completeness</span>
+              <span className="text-[12.5px] font-bold text-brand-ink">{comp.pct}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
+              <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${comp.pct}%` }} />
+            </div>
+            {comp.next && <p className="mt-2 text-[12px] text-muted">Next: <span className="font-semibold text-ink">{comp.next}</span></p>}
+          </div>
+
+          <Card title="Choose a template" desc="Pick a design — switch anytime, your content stays.">
+            <CvTemplatePicker value={form.template} onChange={(t) => set("template", t)} />
+          </Card>
+
+          <Card n={1} title="Contact">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Full name"><input className={input} value={form.fullName} onChange={(e) => set("fullName", e.target.value)} placeholder="Your name" /></Field>
               <Field label="Headline"><input className={input} value={form.headline} onChange={(e) => set("headline", e.target.value)} placeholder="e.g. Frontend Developer" /></Field>
               <Field label="Email"><input className={input} value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="you@example.com" /></Field>
               <Field label="Phone"><input className={input} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+880…" /></Field>
               <Field label="Location"><input className={input} value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="City, Country" /></Field>
-              <Field label="Website"><input className={input} value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="portfolio.com" /></Field>
-              <Field label="LinkedIn"><input className={input} value={form.linkedin} onChange={(e) => set("linkedin", e.target.value)} placeholder="linkedin.com/in/…" /></Field>
+              <Field label="Website" hint="optional"><input className={input} value={form.website} onChange={(e) => set("website", e.target.value)} placeholder="portfolio.com" /></Field>
+              <Field label="LinkedIn" hint="optional"><input className={input} value={form.linkedin} onChange={(e) => set("linkedin", e.target.value)} placeholder="linkedin.com/in/…" /></Field>
             </div>
           </Card>
 
-          <Card title="Summary" desc="2–3 sentences on who you are and what you do."
+          <Card n={2} title="Summary" desc="2–3 sentences on who you are and what you do."
             action={
               <button onClick={aiSummary} disabled={aiBusy === "summary"} className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1.5 text-[12px] font-semibold text-brand-ink hover:bg-brand-soft/70 disabled:opacity-60">
                 {aiBusy === "summary" ? <SpinnerIcon size={13} className="animate-spin" /> : <SparkleIcon size={13} />} Write with AI
@@ -230,18 +286,22 @@ export default function CVPage() {
             <textarea className={`${input} min-h-[90px]`} value={form.summary} onChange={(e) => set("summary", e.target.value)} placeholder="Experienced … with a focus on …" />
           </Card>
 
-          <Card title="Experience" action={
+          <Card n={3} title="Experience" desc="Most recent first. Reorder with the arrows." action={
             <button onClick={() => set("experience", [...form.experience, newExperience()])} className="focus-ring inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:bg-surface-2"><PlusIcon size={13} /> Add</button>
           }>
-            {form.experience.length === 0 && <p className="text-[12.5px] text-faint">No experience added yet.</p>}
-            {form.experience.map((e) => (
+            {form.experience.length === 0 && <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-[12.5px] text-muted">No experience yet — add your most recent role first.</p>}
+            {form.experience.map((e, i) => (
               <div key={e.id} className="rounded-xl border border-line p-3.5">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="text-[11.5px] font-bold uppercase tracking-wide text-faint">Role {i + 1}</span>
+                  <RowTools canUp={i > 0} canDown={i < form.experience.length - 1} onUp={() => set("experience", move(form.experience, i, -1))} onDown={() => set("experience", move(form.experience, i, 1))} onRemove={() => set("experience", form.experience.filter((x) => x.id !== e.id))} />
+                </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <input className={input} value={e.title} onChange={(ev) => updExp(e.id, { title: ev.target.value })} placeholder="Job title" />
                   <input className={input} value={e.company} onChange={(ev) => updExp(e.id, { company: ev.target.value })} placeholder="Company" />
                   <input className={input} value={e.location} onChange={(ev) => updExp(e.id, { location: ev.target.value })} placeholder="Location" />
                   <div className="flex items-center gap-2">
-                    <input className={input} value={e.start} onChange={(ev) => updExp(e.id, { start: ev.target.value })} placeholder="Start (e.g. Jan 2023)" />
+                    <input className={input} value={e.start} onChange={(ev) => updExp(e.id, { start: ev.target.value })} placeholder="Start (Jan 2023)" />
                     <input className={input} value={e.end} onChange={(ev) => updExp(e.id, { end: ev.target.value })} placeholder="End" disabled={e.current} />
                   </div>
                 </div>
@@ -249,23 +309,26 @@ export default function CVPage() {
                   <input type="checkbox" checked={e.current} onChange={(ev) => updExp(e.id, { current: ev.target.checked })} className="h-4 w-4 rounded border-line accent-brand" /> I currently work here
                 </label>
                 <div className="mt-2.5 flex items-center justify-between">
-                  <span className="text-[11.5px] font-semibold text-muted">Highlights (one per line)</span>
+                  <span className="text-[11.5px] font-semibold text-muted">Highlights <span className="font-normal text-faint">— one achievement per line</span></span>
                   <button onClick={() => aiBullets(e)} disabled={aiBusy === e.id} className="focus-ring inline-flex items-center gap-1 rounded-md border border-brand/30 bg-brand-soft px-2 py-1 text-[11.5px] font-semibold text-brand-ink hover:bg-brand-soft/70 disabled:opacity-60">
                     {aiBusy === e.id ? <SpinnerIcon size={12} className="animate-spin" /> : <SparkleIcon size={12} />} Improve with AI
                   </button>
                 </div>
-                <textarea className={`${input} mt-1.5 min-h-[72px]`} value={e.bullets.join("\n")} onChange={(ev) => updExp(e.id, { bullets: ev.target.value.split("\n") })} placeholder={"Led …\nBuilt …\nImproved … by X%"} />
-                <button onClick={() => set("experience", form.experience.filter((x) => x.id !== e.id))} className="focus-ring mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-danger hover:underline"><TrashIcon size={13} /> Remove</button>
+                <textarea className={`${input} mt-1.5 min-h-[72px]`} value={e.bullets.join("\n")} onChange={(ev) => updExp(e.id, { bullets: ev.target.value.split("\n") })} placeholder={"Led a team of 4 to ship …\nImproved page load by 40%\nBuilt …"} />
               </div>
             ))}
           </Card>
 
-          <Card title="Education" action={
+          <Card n={4} title="Education" action={
             <button onClick={() => set("education", [...form.education, newEducation()])} className="focus-ring inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:bg-surface-2"><PlusIcon size={13} /> Add</button>
           }>
-            {form.education.length === 0 && <p className="text-[12.5px] text-faint">No education added yet.</p>}
-            {form.education.map((e) => (
+            {form.education.length === 0 && <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-[12.5px] text-muted">Add your highest or most relevant qualification.</p>}
+            {form.education.map((e, i) => (
               <div key={e.id} className="rounded-xl border border-line p-3.5">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="text-[11.5px] font-bold uppercase tracking-wide text-faint">Education {i + 1}</span>
+                  <RowTools canUp={i > 0} canDown={i < form.education.length - 1} onUp={() => set("education", move(form.education, i, -1))} onDown={() => set("education", move(form.education, i, 1))} onRemove={() => set("education", form.education.filter((x) => x.id !== e.id))} />
+                </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <input className={input} value={e.degree} onChange={(ev) => updEdu(e.id, { degree: ev.target.value })} placeholder="Degree / qualification" />
                   <input className={input} value={e.school} onChange={(ev) => updEdu(e.id, { school: ev.target.value })} placeholder="Institution" />
@@ -276,40 +339,41 @@ export default function CVPage() {
                   </div>
                 </div>
                 <input className={`${input} mt-2.5`} value={e.details} onChange={(ev) => updEdu(e.id, { details: ev.target.value })} placeholder="Result / notes (optional)" />
-                <button onClick={() => set("education", form.education.filter((x) => x.id !== e.id))} className="focus-ring mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-danger hover:underline"><TrashIcon size={13} /> Remove</button>
               </div>
             ))}
           </Card>
 
-          <Card title="Skills" desc="Add the skills and tools you work with.">
+          <Card n={5} title="Skills" desc="Add the skills and tools you work with — these also help ATS keyword matching.">
             <TagField value={form.skills} onChange={(v) => set("skills", v)} placeholder="e.g. React, SQL, Figma — press Enter" />
           </Card>
 
-          <Card title="Projects" action={
+          <Card n={6} title="Projects" desc="Optional — great for students and career switchers." action={
             <button onClick={() => set("projects", [...form.projects, newProject()])} className="focus-ring inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:bg-surface-2"><PlusIcon size={13} /> Add</button>
           }>
-            {form.projects.length === 0 && <p className="text-[12.5px] text-faint">No projects added.</p>}
-            {form.projects.map((p) => (
+            {form.projects.map((p, i) => (
               <div key={p.id} className="rounded-xl border border-line p-3.5">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="text-[11.5px] font-bold uppercase tracking-wide text-faint">Project {i + 1}</span>
+                  <RowTools canUp={i > 0} canDown={i < form.projects.length - 1} onUp={() => set("projects", move(form.projects, i, -1))} onDown={() => set("projects", move(form.projects, i, 1))} onRemove={() => set("projects", form.projects.filter((x) => x.id !== p.id))} />
+                </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <input className={input} value={p.name} onChange={(ev) => updProj(p.id, { name: ev.target.value })} placeholder="Project name" />
                   <input className={input} value={p.link} onChange={(ev) => updProj(p.id, { link: ev.target.value })} placeholder="Link (optional)" />
                 </div>
                 <textarea className={`${input} mt-2.5 min-h-[56px]`} value={p.description} onChange={(ev) => updProj(p.id, { description: ev.target.value })} placeholder="What it does, your role, impact" />
-                <button onClick={() => set("projects", form.projects.filter((x) => x.id !== p.id))} className="focus-ring mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-danger hover:underline"><TrashIcon size={13} /> Remove</button>
               </div>
             ))}
           </Card>
 
-          <Card title="Certifications">
+          <Card n={7} title="Certifications" desc="Optional.">
             <TagField value={form.certifications} onChange={(v) => set("certifications", v)} placeholder="e.g. AWS Certified — press Enter" />
           </Card>
         </div>
 
         {/* Live preview */}
-        <div className="lg:sticky lg:top-[7.5rem] lg:h-[calc(100vh-9rem)] lg:overflow-y-auto">
+        <div className={`${mobileView === "edit" ? "hidden lg:block" : ""} lg:sticky lg:top-[7.5rem] lg:h-[calc(100vh-9rem)] lg:overflow-y-auto`}>
           <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-faint">
-            <CheckIcon size={13} className="text-success" /> ATS-friendly preview — downloads as selectable-text PDF
+            <CheckIcon size={13} className="text-success" /> ATS-friendly — downloads as selectable-text PDF
           </div>
           <CvPreview cv={form} />
         </div>
