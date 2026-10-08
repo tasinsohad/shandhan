@@ -85,8 +85,9 @@ export default function AdminPage() {
     const id = setInterval(async () => {
       if (document.hidden) return;
       try {
-        const ev = await adminFetch("/api/admin/events");
+        const [ev, me] = await Promise.all([adminFetch("/api/admin/events"), adminFetch("/api/admin/metrics")]);
         if (ev.ok) { setInsights(await ev.json()); setRefreshedAt(Date.now()); }
+        if (me.ok) setMetrics(await me.json());   // totals (registered users, profiles…) stay current too
       } catch { /* keep the last numbers */ }
     }, 20000);
     return () => clearInterval(id);

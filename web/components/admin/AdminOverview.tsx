@@ -87,8 +87,8 @@ export function AdminOverview({ stats, live, refreshedAt, counts, emailOptedIn }
 
       <h2 className="pt-1 text-[15px] font-bold text-ink">Totals</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Registered users" value={counts.users} />
-        <Stat label="Profiles filled" value={counts.profiles} sub={counts.users ? `${Math.round((counts.profiles / counts.users) * 100)}% of users` : undefined} />
+        <Stat label="Registered users" value={stats?.signups.total ?? counts.users} sub={stats ? `${stats.signups.d1} new in the last 24 hours` : undefined} />
+        <Stat label="Profiles filled" value={counts.profiles} sub={(stats?.signups.total ?? counts.users) ? `${Math.round((counts.profiles / (stats?.signups.total ?? counts.users)) * 100)}% of users` : undefined} />
         <Stat label="Saved jobs" value={counts.savedJobs} />
         <Stat label="Email alerts on" value={emailOptedIn} sub="users opted in" />
       </div>
