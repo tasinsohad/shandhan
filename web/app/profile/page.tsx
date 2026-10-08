@@ -245,7 +245,7 @@ export default function ProfilePage() {
             )}
           </Section>
 
-          <div className="sticky bottom-0 flex items-center gap-3 rounded-2xl border border-line bg-surface/90 p-3 backdrop-blur">
+          <div className="sticky bottom-[84px] z-10 flex items-center gap-3 md:bottom-0 rounded-2xl border border-line bg-surface/90 p-3 backdrop-blur">
             <span className={`text-[12.5px] ${err ? "font-semibold text-danger" : "text-muted"}`}>
               {err
                 ? t("profile.saveErr", { err })

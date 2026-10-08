@@ -37,6 +37,11 @@
    width — otherwise the centered header shifts sideways between pages. */
 html { scrollbar-gutter: stable; }
 
+/* Phones have a fixed bottom nav (components/MobileNav); keep content clear of it. */
+@media (max-width: 767px) {
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+
 html, body {
   background: rgb(var(--bg));
   color: rgb(var(--ink));

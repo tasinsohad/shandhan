@@ -8,6 +8,7 @@ import { Logo } from "./Logo";
 import { LangToggle } from "./LangToggle";
 import { Dock } from "./Dock";
 import { AccountMenu } from "./AccountMenu";
+import { MobileNav } from "./MobileNav";
 import { BookmarkIcon, BriefcaseIcon, FileTextIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
 /** A full-width row in the mobile menu — either a button (action) or a link. */
@@ -69,6 +70,7 @@ export function Header({
   }, [menuOpen]);
 
   return (
+    <>
     <header className="sticky top-0 z-30 bg-bg/70 px-3 pb-2 pt-3 backdrop-blur-md sm:px-4">
       <div className="relative mx-auto flex h-14 max-w-[1600px] items-center rounded-full border border-line bg-surface pl-3 pr-2.5 shadow-search">
         {/* Brand */}
@@ -170,5 +172,7 @@ export function Header({
         </>
       )}
     </header>
+    <MobileNav onFind={onShowSearch} findActive={!showSaved} circularsBadge={<CircularBadge />} />
+    </>
   );
 }

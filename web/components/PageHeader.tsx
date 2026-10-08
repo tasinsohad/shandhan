@@ -9,6 +9,7 @@ import { LangToggle } from "./LangToggle";
 import { Dock } from "./Dock";
 import { AccountMenu } from "./AccountMenu";
 import { SignInModal } from "./SignInModal";
+import { MobileNav } from "./MobileNav";
 import { SearchIcon, BriefcaseIcon, FileTextIcon, InfoIcon, MenuIcon, XIcon, UserIcon, BookmarkIcon, LogOutIcon } from "./icons";
 
 // Shared top nav for the secondary pages (circulars, cv, about, privacy, terms,
@@ -43,6 +44,7 @@ export function PageHeader() {
     }`;
 
   return (
+    <>
     <header className="sticky top-0 z-30 bg-bg/70 px-3 pb-2 pt-3 backdrop-blur-md sm:px-4">
       {/* Same floating pill as the home header, so the bar looks identical on every page. */}
       <div className="relative mx-auto flex h-14 max-w-[1600px] items-center gap-2 rounded-full border border-line bg-surface pl-3 pr-2.5 shadow-search">
@@ -129,5 +131,7 @@ export function PageHeader() {
 
       <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
     </header>
+    <MobileNav />
+    </>
   );
 }

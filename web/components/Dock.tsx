@@ -14,7 +14,8 @@ export type DockItem = {
   badge?: React.ReactNode;
 };
 
-export function Dock({ items }: { items: DockItem[] }) {
+/** `fill` spreads the items evenly across the available width (mobile tab bar). */
+export function Dock({ items, fill = false }: { items: DockItem[]; fill?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   const refs = useRef<Array<HTMLElement | null>>([]);
   const [pos, setPos] = useState<{ left: number; width: number } | null>(null);
@@ -36,7 +37,7 @@ export function Dock({ items }: { items: DockItem[] }) {
   }, [measure]);
 
   return (
-    <div className="relative flex items-stretch gap-1" onMouseLeave={() => setHover(null)}>
+    <div className={`relative flex items-stretch ${fill ? "w-full gap-0" : "gap-1"}`} onMouseLeave={() => setHover(null)}>
       {pos && (
         <span
           aria-hidden
@@ -47,7 +48,7 @@ export function Dock({ items }: { items: DockItem[] }) {
       {items.map((it, i) => {
         const on = target === i;
         const inner = (
-          <span className={`relative z-10 flex flex-col items-center justify-center gap-[3px] px-4 py-1.5 transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${on ? "-translate-y-[1.5px]" : ""}`}>
+          <span className={`relative z-10 flex flex-col items-center justify-center gap-[3px] ${fill ? "px-1" : "px-4"} py-1.5 transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${on ? "-translate-y-[1.5px]" : ""}`}>
             <span className={`transition-colors duration-200 ${on ? "text-brand" : "text-muted group-hover/d:text-ink"}`} aria-hidden>{it.icon}</span>
             <span className={`inline-flex items-center whitespace-nowrap text-[11.5px] font-semibold leading-none tracking-[-0.01em] transition-colors duration-200 ${on ? "text-ink" : "text-muted"}`}>
               {it.label}{it.badge}
@@ -56,11 +57,11 @@ export function Dock({ items }: { items: DockItem[] }) {
         );
         const setRef = (el: HTMLElement | null) => { refs.current[i] = el; };
         return it.href ? (
-          <Link key={it.key} ref={setRef as any} href={it.href} onMouseEnter={() => setHover(i)} aria-current={it.active ? "page" : undefined} className="group/d focus-ring rounded-2xl">
+          <Link key={it.key} ref={setRef as any} href={it.href} onMouseEnter={() => setHover(i)} aria-current={it.active ? "page" : undefined} className={`group/d focus-ring rounded-2xl ${fill ? "min-w-0 flex-1" : ""}`}>
             {inner}
           </Link>
         ) : (
-          <button key={it.key} ref={setRef} onMouseEnter={() => setHover(i)} onClick={it.onClick} aria-pressed={it.active} className="group/d focus-ring rounded-2xl">
+          <button key={it.key} ref={setRef} onMouseEnter={() => setHover(i)} onClick={it.onClick} aria-pressed={it.active} className={`group/d focus-ring rounded-2xl ${fill ? "min-w-0 flex-1" : ""}`}>
             {inner}
           </button>
         );

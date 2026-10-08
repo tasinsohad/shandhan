@@ -47,7 +47,7 @@ export function PWA() {
 
   if (!show) return null;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[60] flex justify-center p-3 animate-fade-up">
+    <div className="fixed inset-x-0 bottom-[76px] z-[60] flex justify-center p-3 animate-fade-up md:bottom-0">
       <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-pop">
         <LogoMark size={34} />
         <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink">{t("pwa.prompt")}</span>
