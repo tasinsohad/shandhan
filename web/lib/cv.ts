@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "./auth";
 import { supabase } from "./supabase";
 import type { Profile } from "./profile";
-import { CV_TEMPLATES, getTemplate, type CVTemplate, type TemplateSpec } from "./cvTemplates";
+import { CV_TEMPLATES, getTemplate, type CVTemplate, type TemplateSpec, type ColorOverrides } from "./cvTemplates";
 
 export type CVExperience = { id: string; title: string; company: string; location: string; start: string; end: string; current: boolean; bullets: string[] };
 export type CVEducation = { id: string; degree: string; school: string; location: string; start: string; end: string; details: string };
@@ -24,6 +24,7 @@ export type CV = {
   projects: CVProject[];
   certifications: string[];
   template: CVTemplate;
+  colors: ColorOverrides;   // per-element colour overrides picked in the preview
 };
 
 export { CV_TEMPLATES, getTemplate };
@@ -36,7 +37,7 @@ export function uid(): string {
 export const EMPTY_CV: CV = {
   fullName: "", headline: "", email: "", phone: "", location: "", website: "", linkedin: "",
   summary: "", experience: [], education: [], skills: [], projects: [], certifications: [],
-  template: "classic"
+  template: "classic", colors: {}
 };
 
 export function newExperience(): CVExperience {

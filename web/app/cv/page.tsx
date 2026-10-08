@@ -10,7 +10,7 @@ import {
 import { track } from "../../lib/track";
 import { PageHeader } from "../../components/PageHeader";
 import { SignInModal } from "../../components/SignInModal";
-import { CvPreview } from "../../components/CvPreview";
+import { CvColorEditor } from "../../components/CvColorEditor";
 import { CvTemplatePicker } from "../../components/CvTemplatePicker";
 import {
   PlusIcon, TrashIcon, DownloadIcon, SparkleIcon, SpinnerIcon, CheckIcon, XIcon, FileTextIcon, ChevronDownIcon
@@ -264,7 +264,8 @@ export default function CVPage() {
           </div>
 
           <Card title="Choose a template" desc="Pick a design — switch anytime, your content stays.">
-            <CvTemplatePicker value={form.template} onChange={(t) => set("template", t)} />
+            {/* A new template brings its own palette, so custom colours start fresh. */}
+            <CvTemplatePicker value={form.template} onChange={(t) => setForm((f) => (f ? { ...f, template: t, colors: {} } : f))} />
           </Card>
 
           <Card n={1} title="Contact">
@@ -377,7 +378,7 @@ export default function CVPage() {
           <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-faint">
             <CheckIcon size={13} className="text-success" /> ATS-friendly — downloads as selectable-text PDF
           </div>
-          <CvPreview cv={form} />
+          <CvColorEditor cv={form} onColors={(c) => set("colors", c)} />
         </div>
       </main>
     </div>

@@ -56,3 +56,38 @@ export const CV_TEMPLATES: TemplateSpec[] = [
 export function getTemplate(key: string | undefined): TemplateSpec {
   return CV_TEMPLATES.find((t) => t.key === key) ?? CV_TEMPLATES[0];
 }
+
+/* ---------------- per-CV colour overrides ---------------- */
+
+/** Parts of a CV whose colour the user can change by clicking them in the preview. */
+export type ColorTarget = "name" | "headline" | "heading" | "text" | "band";
+export type ColorOverrides = Partial<Record<ColorTarget, string>>;
+
+export const COLOR_TARGET_LABELS: Record<ColorTarget, string> = {
+  name: "Name", headline: "Headline", heading: "Section headings", text: "Body text", band: "Header background"
+};
+
+export type ResolvedColors = {
+  name: string; headline: string; heading: string; rule: string; text: string; band: string; tint: string;
+};
+
+/** Final colours for a CV: the template's defaults with the user's overrides on top. */
+export function resolveColors(t: TemplateSpec, o: ColorOverrides | undefined): ResolvedColors {
+  // Ignore anything that isn't a plain hex colour (stored data is user-controlled).
+  const c: ColorOverrides = {};
+  for (const k of Object.keys(o ?? {}) as ColorTarget[]) if (isHexColor(o![k])) c[k] = o![k];
+  return {
+    name: c.name ?? (t.band ? "#ffffff" : "#000000"),
+    headline: c.headline ?? (t.band ? "#e5e7eb" : t.accent),
+    heading: c.heading ?? t.accent,
+    rule: c.heading ?? t.rule,       // rules / side bars follow the heading colour
+    text: c.text ?? "#222222",
+    band: c.band ?? t.accent,
+    tint: t.tint
+  };
+}
+
+/** Only accept #rgb / #rrggbb so stored values are always safe to render. */
+export function isHexColor(v: unknown): v is string {
+  return typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
+}
