@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans, Noto_Sans_Bengali } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { AuthProvider } from "../lib/auth";
 import { LangProvider } from "../lib/i18n";
+import { PWA } from "../components/PWA";
 import "./globals.css";
 
 const sans = Plus_Jakarta_Sans({
@@ -20,10 +21,19 @@ const bengali = Noto_Sans_Bengali({
 });
 
 export const metadata: Metadata = {
+  applicationName: "Sandhan",
   title: "Sandhan (সন্ধান) — Find your next role across the web",
   description:
     "Sandhan — Bengali for “the search” — scans many free public job boards at once, from Bangladesh to fully remote, straight from your browser. Filter by remote, onsite, or hybrid. No account needed to look.",
-  icons: { icon: "/favicon.svg" }
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }
+    ],
+    apple: "/icons/apple-touch-icon.png"
+  },
+  appleWebApp: { capable: true, title: "Sandhan", statusBarStyle: "default" }
 };
 
 export const viewport: Viewport = {
@@ -36,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans antialiased">
         <LangProvider>
           <AuthProvider>{children}</AuthProvider>
+          <PWA />
         </LangProvider>
         <Analytics />
       </body>

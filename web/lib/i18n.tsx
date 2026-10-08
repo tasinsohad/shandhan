@@ -234,7 +234,12 @@ const DICT: Record<string, { en: string; bn: string }> = {
   "dev.sourcesLabel": { en: "{n} sources:", bn: "{n}টি সোর্স:" },
   "dev.open": { en: "Open Sandhan", bn: "সন্ধান খুলুন" },
   "dev.copyright": { en: "© {year} Sandhan · Developed by {name}. All rights reserved.", bn: "© {year} সন্ধান · তৈরি করেছেন {name}। সর্বস্বত্ব সংরক্ষিত।" },
-  "dev.disclaimer": { en: "Sandhan aggregates job listings from public job boards; all listings and trademarks remain the property of their respective owners. This site is an independent project and is not affiliated with any company or board listed.", bn: "সন্ধান পাবলিক জব বোর্ড থেকে চাকরির তালিকা একত্র করে; সব তালিকা ও ট্রেডমার্ক সেগুলোর নিজ নিজ মালিকদের সম্পত্তি। এই সাইটটি একটি স্বাধীন প্রকল্প এবং তালিকাভুক্ত কোনো কোম্পানি বা বোর্ডের সাথে সম্পর্কিত নয়।" }
+  "dev.disclaimer": { en: "Sandhan aggregates job listings from public job boards; all listings and trademarks remain the property of their respective owners. This site is an independent project and is not affiliated with any company or board listed.", bn: "সন্ধান পাবলিক জব বোর্ড থেকে চাকরির তালিকা একত্র করে; সব তালিকা ও ট্রেডমার্ক সেগুলোর নিজ নিজ মালিকদের সম্পত্তি। এই সাইটটি একটি স্বাধীন প্রকল্প এবং তালিকাভুক্ত কোনো কোম্পানি বা বোর্ডের সাথে সম্পর্কিত নয়।" },
+
+  // Install (PWA)
+  "pwa.prompt": { en: "Install the Sandhan app", bn: "সন্ধান অ্যাপ ইনস্টল করুন" },
+  "pwa.install": { en: "Install", bn: "ইনস্টল" },
+  "pwa.dismiss": { en: "Not now", bn: "এখন নয়" }
 };
 
 type LangValue = { lang: Lang; setLang: (l: Lang) => void; t: (key: string, vars?: Record<string, string | number>) => string };
