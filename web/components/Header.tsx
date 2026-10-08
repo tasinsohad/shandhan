@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 import { useT } from "../lib/i18n";
 import { Logo } from "./Logo";
 import { LangToggle } from "./LangToggle";
-import { BookmarkIcon, BriefcaseIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
+import { BookmarkIcon, BriefcaseIcon, FileTextIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
 /** A link/button styled for the pill nav. */
 function PillLink({
@@ -91,6 +91,7 @@ export function Header({
         <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 md:flex" aria-label="Primary">
           <PillLink active={!showSaved} onClick={onShowSearch}>{t("nav.find")}</PillLink>
           <PillLink href="/circulars">{t("nav.circulars")}<CircularBadge /></PillLink>
+          <PillLink href="/cv">{t("nav.cv")}</PillLink>
           {user && (
             <PillLink active={showSaved} onClick={onToggleSaved}>
               {t("nav.saved")}{savedCount > 0 ? ` (${savedCount})` : ""}
@@ -158,6 +159,9 @@ export function Header({
               </MenuRow>
               <MenuRow icon={<BriefcaseIcon size={19} />} href="/circulars" onClick={close}>
                 {t("nav.circulars")}<CircularBadge />
+              </MenuRow>
+              <MenuRow icon={<FileTextIcon size={19} />} href="/cv" onClick={close}>
+                {t("nav.cv")}
               </MenuRow>
               {user && (
                 <MenuRow icon={<BookmarkIcon size={19} />} active={showSaved} onClick={() => { onToggleSaved(); close(); }}>

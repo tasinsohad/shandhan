@@ -13,7 +13,9 @@ export function PWA() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
+    // Register the SW only in production — in dev it would cache hashed chunks
+    // and break HMR after recompiles.
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
     const onPrompt = (e: Event) => {

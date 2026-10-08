@@ -10,6 +10,7 @@ const DICT: Record<string, { en: string; bn: string }> = {
   "nav.circulars": { en: "Circulars", bn: "বিজ্ঞপ্তি" },
   "nav.saved": { en: "Saved", bn: "সংরক্ষিত" },
   "nav.about": { en: "About", bn: "পরিচিতি" },
+  "nav.cv": { en: "CV Builder", bn: "সিভি বিল্ডার" },
   "nav.profile": { en: "Profile", bn: "প্রোফাইল" },
   "nav.signin": { en: "Sign in", bn: "সাইন ইন" },
   "nav.signout": { en: "Sign out", bn: "সাইন আউট" },

@@ -11,6 +11,7 @@ import { LangToggle } from "./LangToggle";
 const NAV = [
   { href: "/", key: "nav.find" },
   { href: "/circulars", key: "nav.circulars" },
+  { href: "/cv", key: "nav.cv" },
   { href: "/about", key: "nav.about" }
 ];
 
