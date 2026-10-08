@@ -53,7 +53,10 @@ function Thumb({ row }: { row: Row }) {
   const initials = (row.organization || row.title).trim().slice(0, 2).toUpperCase();
   if (row.image_url && ok) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={row.image_url} alt="" width={56} height={56} loading="lazy" onError={() => setOk(false)} className="h-14 w-14 shrink-0 rounded-[12px] bg-white object-cover ring-1 ring-line" />;
+    // BD Jobs Careers supplies poster-style images (crop to fill); the other
+    // sources supply company logos, which must fit inside the tile uncropped.
+    const fit = row.source === "BD Jobs Careers" ? "object-cover" : "object-contain p-1";
+    return <img src={row.image_url} alt="" width={56} height={56} loading="lazy" onError={() => setOk(false)} className={`h-14 w-14 shrink-0 rounded-[12px] bg-white ring-1 ring-line ${fit}`} />;
   }
   return <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] bg-ink text-[15px] font-bold text-white" aria-hidden>{initials}</span>;
 }

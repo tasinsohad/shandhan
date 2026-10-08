@@ -29,6 +29,15 @@ export type Circular = {
 
 /* ---------------- helpers ---------------- */
 
+/** Keep only well-formed https image URLs (the feed is served over https). */
+function httpsUrlOrNull(u: string | null | undefined): string | null {
+  if (!u) return null;
+  try {
+    const url = new URL(u.trim());
+    return url.protocol === "https:" ? url.href : null;
+  } catch { return null; }
+}
+
 function decodeEntities(s: string): string {
   return (s || "")
     .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => { try { return String.fromCharCode(parseInt(h, 16)); } catch { return " "; } })
@@ -178,6 +187,7 @@ const BDJOBS_HEADERS = {
 type BDJobsItem = {
   Jobid: string; jobTitle?: string; companyName?: string; location?: string;
   publishDate?: string; deadline?: string; jobContext?: string; jobDescription?: string;
+  logoUrl?: string;
 };
 type BDJobsResponse = { data?: BDJobsItem[]; premiumData?: BDJobsItem[]; error?: string };
 
@@ -194,7 +204,7 @@ function mapBdjobsCircular(j: BDJobsItem): Circular {
     deadline: dateOnlyOrNull(j.deadline),
     published_at: isoOrNull(j.publishDate),
     apply_link: `https://bdjobs.com/h/details/${j.Jobid}`,
-    image_url: null,
+    image_url: httpsUrlOrNull(j.logoUrl),
     excerpt: clean(j.jobContext ?? j.jobDescription ?? "") || null
   };
 }
@@ -227,7 +237,7 @@ async function fetchBdjobsCirculars(signal?: AbortSignal): Promise<Circular[]> {
 /* ---------------- Skill Jobs (studio.skill.jobs API, JSON) ---------------- */
 type SkillJob = {
   id: number; slug: string; title: string;
-  company_info?: { name?: string }; company_name?: string;
+  company_info?: { name?: string; logo?: string }; company_name?: string;
   location?: string; division?: string; end_date?: string; created_at?: string;
   level?: string; type?: string; workplace?: string;
 };
@@ -254,7 +264,8 @@ async function fetchSkillJobsCirculars(signal?: AbortSignal): Promise<Circular[]
       deadline: dateOnlyOrNull(j.end_date),
       published_at: isoOrNull(j.created_at),
       apply_link: `https://skill.jobs/jobs/${j.slug}`,
-      image_url: null,
+      // logo is a site-relative path like /media/logo/x.png
+      image_url: httpsUrlOrNull(j.company_info?.logo ? new URL(j.company_info.logo, "https://studio.skill.jobs").href : null),
       excerpt: null
     } as Circular;
   });
