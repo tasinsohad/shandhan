@@ -225,7 +225,7 @@ export default function CVPage() {
       <PageHeader />
 
       {/* Action bar */}
-      <div className="sticky top-16 z-20 border-b border-line bg-surface/90 backdrop-blur">
+      <div className="sticky top-[76px] z-20 border-y border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6">
           <h1 className="text-[15px] font-extrabold tracking-[-0.01em] text-ink">CV Builder</h1>
           <span className="inline-flex items-center gap-1 text-[12px] text-muted">
@@ -373,7 +373,7 @@ export default function CVPage() {
         </div>
 
         {/* Live preview */}
-        <div className={`${mobileView === "edit" ? "hidden lg:block" : ""} lg:sticky lg:top-[7.5rem] lg:h-[calc(100vh-9rem)] lg:overflow-y-auto`}>
+        <div className={`${mobileView === "edit" ? "hidden lg:block" : ""} lg:sticky lg:top-[8.5rem] lg:h-[calc(100vh-10rem)] lg:overflow-y-auto`}>
           <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-faint">
             <CheckIcon size={13} className="text-success" /> ATS-friendly — downloads as selectable-text PDF
           </div>

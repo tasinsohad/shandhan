@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
-import { LogoMark } from "./Logo";
+import { Logo, LogoMark } from "./Logo";
 import { LangToggle } from "./LangToggle";
 import { Dock } from "./Dock";
 import { AccountMenu } from "./AccountMenu";
@@ -18,15 +18,16 @@ export function PageHeader() {
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
-      <div className="relative mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-4 sm:px-6">
-        <Link href="/" className="focus-ring mr-1 flex items-center gap-2.5 rounded-lg" aria-label="Sandhan home">
-          <LogoMark size={28} />
-          <span className="hidden text-[17px] font-bold tracking-[-0.02em] text-ink sm:inline">Sandhan</span>
+    <header className="sticky top-0 z-30 bg-bg/70 px-3 pb-2 pt-3 backdrop-blur-md sm:px-4">
+      {/* Same floating pill as the home header, so the bar looks identical on every page. */}
+      <div className="relative mx-auto flex h-14 max-w-[1600px] items-center gap-2 rounded-full border border-line bg-surface pl-3 pr-2.5 shadow-search">
+        <Link href="/" className="focus-ring mr-1 rounded-full" aria-label="Sandhan home">
+          <span className="md:hidden"><LogoMark size={30} /></span>
+          <span className="hidden md:inline-flex"><Logo size={30} /></span>
         </Link>
 
         {/* Centered nav (desktop) */}
-        <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 sm:block" aria-label="Primary">
+        <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block" aria-label="Primary">
           <Dock
             items={[
               { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, href: "/", active: active("/") },
@@ -38,7 +39,7 @@ export function PageHeader() {
         </nav>
 
         {/* Compact nav for small screens */}
-        <nav className="flex items-center gap-0.5 sm:hidden" aria-label="Primary">
+        <nav className="flex items-center gap-0.5 md:hidden" aria-label="Primary">
           {[
             { href: "/", key: "nav.find" },
             { href: "/circulars", key: "nav.circulars" },
