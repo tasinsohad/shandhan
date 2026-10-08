@@ -15,6 +15,7 @@ const DICT: Record<string, { en: string; bn: string }> = {
   "nav.signin": { en: "Sign in", bn: "সাইন ইন" },
   "nav.signout": { en: "Sign out", bn: "সাইন আউট" },
   "nav.createAccount": { en: "Create account", bn: "অ্যাকাউন্ট খুলুন" },
+  "account.signedInAs": { en: "Signed in as", bn: "সাইন ইন করেছেন" },
 
   "hero.eyebrow": { en: "Bengali for “the search”", bn: "সব চাকরি, এক অনুসন্ধানে" },
   "hero.title1": { en: "Every job board.", bn: "প্রতিটি জব বোর্ড।" },

@@ -6,7 +6,8 @@ import { useT } from "../lib/i18n";
 import { LogoMark } from "./Logo";
 import { LangToggle } from "./LangToggle";
 import { Dock } from "./Dock";
-import { SearchIcon, BriefcaseIcon, FileTextIcon, InfoIcon, UserIcon } from "./icons";
+import { AccountMenu } from "./AccountMenu";
+import { SearchIcon, BriefcaseIcon, FileTextIcon, InfoIcon } from "./icons";
 
 // Shared top nav for the secondary pages (circulars, cv, about, privacy, terms,
 // profile, developer) — same Apple-Dock style as the home header.
@@ -30,8 +31,7 @@ export function PageHeader() {
               { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, href: "/", active: active("/") },
               { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", active: active("/circulars") },
               { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv", active: active("/cv") },
-              { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about", active: active("/about") },
-              ...(user ? [{ key: "profile", label: t("nav.profile"), icon: <UserIcon size={17} />, href: "/profile", active: active("/profile") }] : [])
+              { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about", active: active("/about") }
             ]}
           />
         </nav>
@@ -51,14 +51,9 @@ export function PageHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <LangToggle />
-          {user && (
-            <Link href="/profile" aria-current={active("/profile") ? "page" : undefined}
-              className="focus-ring rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium text-muted transition-colors hover:text-ink sm:hidden">
-              {t("nav.profile")}
-            </Link>
-          )}
+          <AccountMenu />
         </div>
       </div>
     </header>

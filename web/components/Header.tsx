@@ -7,6 +7,7 @@ import { useT } from "../lib/i18n";
 import { Logo } from "./Logo";
 import { LangToggle } from "./LangToggle";
 import { Dock } from "./Dock";
+import { AccountMenu } from "./AccountMenu";
 import { BookmarkIcon, BriefcaseIcon, FileTextIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
 
 /** A full-width row in the mobile menu — either a button (action) or a link. */
@@ -82,47 +83,15 @@ export function Header({
               { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, onClick: onShowSearch, active: !showSaved },
               { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", badge: <CircularBadge /> },
               { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv" },
-              ...(user ? [{ key: "saved", label: `${t("nav.saved")}${savedCount > 0 ? ` (${savedCount})` : ""}`, icon: <BookmarkIcon size={17} />, onClick: onToggleSaved, active: showSaved }] : []),
               { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about" }
             ]}
           />
         </nav>
 
         {/* Account actions (desktop) */}
-        <div className="ml-auto hidden items-center gap-1.5 md:flex">
+        <div className="ml-auto hidden items-center gap-2 md:flex">
           <LangToggle className="mr-1" />
-          {user ? (
-            <>
-              <Link
-                href="/profile"
-                className="focus-ring max-w-[180px] truncate rounded-full bg-surface-2 px-4 py-2 text-[13.5px] font-semibold text-ink transition-colors hover:bg-line"
-                title={user.email}
-              >
-                {user.email}
-              </Link>
-              <button
-                onClick={signOut}
-                className="focus-ring rounded-full px-3 py-2 text-[13.5px] font-medium text-muted transition-colors hover:text-ink"
-              >
-                {t("nav.signout")}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={onSignIn}
-                className="focus-ring rounded-full px-3.5 py-2 text-[14px] font-medium text-muted transition-colors hover:text-ink"
-              >
-                {t("nav.signin")}
-              </button>
-              <button
-                onClick={onSignIn}
-                className="focus-ring rounded-full bg-ink px-5 py-2 text-[14px] font-semibold text-white transition-opacity hover:opacity-85"
-              >
-                {t("nav.createAccount")}
-              </button>
-            </>
-          )}
+          <AccountMenu onSaved={onToggleSaved} savedCount={savedCount} />
         </div>
 
         {/* Mobile hamburger */}

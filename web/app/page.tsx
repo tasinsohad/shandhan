@@ -163,6 +163,19 @@ function Inner() {
   // Saved view is for signed-in users only — leave it if they sign out.
   useEffect(() => { if (!user && showSaved) setShowSaved(false); }, [user, showSaved]);
 
+  // Open the saved view when linked here as /?saved=1 (from the account menu
+  // on other pages). Clears the param so a refresh doesn't force it again.
+  useEffect(() => {
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.get("saved") === "1") {
+        setShowSaved(true);
+        u.searchParams.delete("saved");
+        window.history.replaceState(null, "", u.pathname + u.search);
+      }
+    } catch {}
+  }, []);
+
   // base = current dataset filtered only by the free-text "where"
   const base = useMemo(() => {
     const src = showSaved ? saved : jobs;
