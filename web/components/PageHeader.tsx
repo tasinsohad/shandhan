@@ -25,18 +25,7 @@ export function PageHeader() {
           <span className="hidden text-[17px] font-bold tracking-[-0.02em] text-ink sm:inline">Sandhan</span>
         </Link>
 
-        <nav className="hidden sm:block" aria-label="Primary">
-          <Dock
-            items={[
-              { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, href: "/", active: active("/") },
-              { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", active: active("/circulars") },
-              { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv", active: active("/cv") },
-              { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about", active: active("/about") }
-            ]}
-          />
-        </nav>
-
-        {/* Compact nav for small screens */}
+        {/* Compact nav for small screens (left of the account controls) */}
         <nav className="flex items-center gap-0.5 sm:hidden" aria-label="Primary">
           {[
             { href: "/", key: "nav.find" },
@@ -51,7 +40,18 @@ export function PageHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        {/* Nav + account (desktop) — right aligned */}
+        <div className="ml-auto flex items-center gap-3">
+          <nav className="hidden sm:block" aria-label="Primary">
+            <Dock
+              items={[
+                { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, href: "/", active: active("/") },
+                { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", active: active("/circulars") },
+                { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv", active: active("/cv") },
+                { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about", active: active("/about") }
+              ]}
+            />
+          </nav>
           <LangToggle />
           <AccountMenu />
         </div>
