@@ -21,17 +21,37 @@ const bengali = Noto_Sans_Bengali({
   display: "swap"
 });
 
+const SITE = "https://www.sandhan.xyz";
+const TITLE = "Sandhan (সন্ধান) — Find your next role across the web";
+const DESCRIPTION =
+  "Sandhan — Bengali for “the search” — scans many free public job boards at once, from Bangladesh to fully remote, straight from your browser. Filter by remote, onsite, or hybrid. No account needed to look.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   applicationName: "Sandhan",
-  title: "Sandhan (সন্ধান) — Find your next role across the web",
-  description:
-    "Sandhan — Bengali for “the search” — scans many free public job boards at once, from Bangladesh to fully remote, straight from your browser. Filter by remote, onsite, or hybrid. No account needed to look.",
+  title: TITLE,
+  description: DESCRIPTION,
+  // Without these, link previews pick whatever image they find on the page.
+  openGraph: {
+    type: "website",
+    url: SITE,
+    siteName: "Sandhan",
+    title: TITLE,
+    description: DESCRIPTION,
+    locale: "en_US",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Sandhan — every job board, one search" }]
+  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/og.png"] },
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
       { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icons/icon-96.png", sizes: "96x96", type: "image/png" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }
     ],
+    shortcut: "/favicon.ico",
     apple: "/icons/apple-touch-icon.png"
   },
   appleWebApp: { capable: true, title: "Sandhan", statusBarStyle: "default" }

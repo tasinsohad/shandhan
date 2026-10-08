@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /profile
+
+Sitemap: https://www.sandhan.xyz/sitemap.xml
