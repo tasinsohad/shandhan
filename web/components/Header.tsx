@@ -72,7 +72,7 @@ export function Header({
     <header className="sticky top-0 z-30 bg-bg/70 px-3 pb-2 pt-3 backdrop-blur-md sm:px-4">
       <div className="relative mx-auto flex h-14 max-w-[1600px] items-center rounded-full border border-line bg-surface pl-3 pr-2.5 shadow-search">
         {/* Brand */}
-        <button onClick={() => { onShowSearch(); close(); }} className="focus-ring rounded-full" aria-label="Sandhan home">
+        <button onClick={() => { onShowSearch(); close(); }} className="focus-ring flex items-center rounded-full" aria-label="Sandhan home">
           <Logo size={30} />
         </button>
 

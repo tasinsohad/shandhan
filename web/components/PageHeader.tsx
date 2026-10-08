@@ -21,9 +21,9 @@ export function PageHeader() {
     <header className="sticky top-0 z-30 bg-bg/70 px-3 pb-2 pt-3 backdrop-blur-md sm:px-4">
       {/* Same floating pill as the home header, so the bar looks identical on every page. */}
       <div className="relative mx-auto flex h-14 max-w-[1600px] items-center gap-2 rounded-full border border-line bg-surface pl-3 pr-2.5 shadow-search">
-        <Link href="/" className="focus-ring mr-1 rounded-full" aria-label="Sandhan home">
-          <span className="md:hidden"><LogoMark size={30} /></span>
-          <span className="hidden md:inline-flex"><Logo size={30} /></span>
+        <Link href="/" className="focus-ring flex items-center rounded-full" aria-label="Sandhan home">
+          <span className="flex md:hidden"><LogoMark size={30} /></span>
+          <span className="hidden md:flex"><Logo size={30} /></span>
         </Link>
 
         {/* Centered nav (desktop) */}

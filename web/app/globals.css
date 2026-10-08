@@ -33,6 +33,10 @@
 
 * { border-color: rgb(var(--line)); }
 
+/* Reserve the scrollbar's space so short and long pages lay out at the same
+   width — otherwise the centered header shifts sideways between pages. */
+html { scrollbar-gutter: stable; }
+
 html, body {
   background: rgb(var(--bg));
   color: rgb(var(--ink));
