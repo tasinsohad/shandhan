@@ -6,20 +6,8 @@ import { supabase } from "../lib/supabase";
 import { useT } from "../lib/i18n";
 import { Logo } from "./Logo";
 import { LangToggle } from "./LangToggle";
+import { Dock } from "./Dock";
 import { BookmarkIcon, BriefcaseIcon, FileTextIcon, InfoIcon, LogOutIcon, MenuIcon, SearchIcon, UserIcon, XIcon } from "./icons";
-
-/** A link/button styled for the pill nav. */
-function PillLink({
-  active, onClick, href, children
-}: {
-  active?: boolean; onClick?: () => void; href?: string; children: React.ReactNode;
-}) {
-  const cls = `focus-ring rounded-full px-3.5 py-1.5 text-[14px] transition-colors ${
-    active ? "bg-surface-2 font-semibold text-ink" : "font-medium text-muted hover:text-ink"
-  }`;
-  if (href) return <Link href={href} className={cls}>{children}</Link>;
-  return <button onClick={onClick} className={cls}>{children}</button>;
-}
 
 /** A full-width row in the mobile menu — either a button (action) or a link. */
 function MenuRow({
@@ -87,17 +75,17 @@ export function Header({
           <Logo size={30} />
         </button>
 
-        {/* Centered nav (desktop) */}
-        <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 md:flex" aria-label="Primary">
-          <PillLink active={!showSaved} onClick={onShowSearch}>{t("nav.find")}</PillLink>
-          <PillLink href="/circulars">{t("nav.circulars")}<CircularBadge /></PillLink>
-          <PillLink href="/cv">{t("nav.cv")}</PillLink>
-          {user && (
-            <PillLink active={showSaved} onClick={onToggleSaved}>
-              {t("nav.saved")}{savedCount > 0 ? ` (${savedCount})` : ""}
-            </PillLink>
-          )}
-          <PillLink href="/about">{t("nav.about")}</PillLink>
+        {/* Centered Apple-Dock-style nav (desktop) */}
+        <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block" aria-label="Primary">
+          <Dock
+            items={[
+              { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, onClick: onShowSearch, active: !showSaved },
+              { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", badge: <CircularBadge /> },
+              { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv" },
+              ...(user ? [{ key: "saved", label: `${t("nav.saved")}${savedCount > 0 ? ` (${savedCount})` : ""}`, icon: <BookmarkIcon size={17} />, onClick: onToggleSaved, active: showSaved }] : []),
+              { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about" }
+            ]}
+          />
         </nav>
 
         {/* Account actions (desktop) */}
