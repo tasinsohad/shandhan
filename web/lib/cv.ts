@@ -3,11 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "./auth";
 import { supabase } from "./supabase";
 import type { Profile } from "./profile";
+import { CV_TEMPLATES, getTemplate, type CVTemplate, type TemplateSpec } from "./cvTemplates";
 
 export type CVExperience = { id: string; title: string; company: string; location: string; start: string; end: string; current: boolean; bullets: string[] };
 export type CVEducation = { id: string; degree: string; school: string; location: string; start: string; end: string; details: string };
 export type CVProject = { id: string; name: string; link: string; description: string };
-export type CVTemplate = "classic" | "compact" | "modern";
 
 export type CV = {
   fullName: string;
@@ -26,11 +26,8 @@ export type CV = {
   template: CVTemplate;
 };
 
-export const CV_TEMPLATES: { key: CVTemplate; label: string; note: string }[] = [
-  { key: "classic", label: "Classic", note: "Timeless, serifed headings" },
-  { key: "compact", label: "Compact", note: "Fits more on one page" },
-  { key: "modern", label: "Modern", note: "Clean, teal accents" }
-];
+export { CV_TEMPLATES, getTemplate };
+export type { CVTemplate, TemplateSpec };
 
 export function uid(): string {
   try { return crypto.randomUUID(); } catch { return Math.random().toString(36).slice(2); }
