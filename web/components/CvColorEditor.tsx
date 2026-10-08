@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { CV } from "../lib/cv";
 import { getTemplate, resolveColors, COLOR_TARGET_LABELS, type ColorOverrides, type ColorTarget } from "../lib/cvTemplates";
 import { CvPreview } from "./CvPreview";
@@ -7,10 +7,28 @@ import { XIcon } from "./icons";
 
 // Preview + colour editing: click a part of the CV (name, headline, a section
 // heading, body text, the header band) and pick a colour for it.
+const PAGE_W = 720; // the preview is laid out as a page this wide, then scaled to fit
 const SWATCHES = ["#000000", "#111827", "#374151", "#1e3a5f", "#2563eb", "#0d9488", "#15803d", "#7f1d1d", "#b45309", "#6d28d9"];
 
 export function CvColorEditor({ cv, onColors }: { cv: CV; onColors: (c: ColorOverrides) => void }) {
   const [picked, setPicked] = useState<ColorTarget | null>(null);
+  // Scale the page down to the available width (phones, narrow columns) rather
+  // than reflowing it, so the preview always looks like the real document.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ scale: number; height?: number }>({ scale: 1 });
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current, page = pageRef.current;
+    if (!wrap || !page) return;
+    const measure = () => {
+      const scale = Math.min(1, wrap.clientWidth / PAGE_W);
+      setFit({ scale, height: scale < 1 ? page.offsetHeight * scale : undefined });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrap); ro.observe(page);
+    return () => ro.disconnect();
+  }, []);
   const t = getTemplate(cv.template);
   const resolved = resolveColors(t, cv.colors);
   // "band" only exists on templates with a header band.
@@ -70,7 +88,11 @@ export function CvColorEditor({ cv, onColors }: { cv: CV; onColors: (c: ColorOve
           </div>
         )}
       </div>
-      <CvPreview cv={cv} onPick={setPicked} selected={sel} />
+      <div ref={wrapRef} className="overflow-hidden" style={{ height: fit.height }}>
+        <div ref={pageRef} style={fit.scale < 1 ? { width: PAGE_W, transform: `scale(${fit.scale})`, transformOrigin: "top left" } : undefined}>
+          <CvPreview cv={cv} onPick={setPicked} selected={sel} />
+        </div>
+      </div>
     </div>
   );
 }

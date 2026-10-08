@@ -248,7 +248,7 @@ export default function CVPage() {
 
       <main className="mx-auto grid w-full max-w-[1400px] flex-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-2">
         {/* Editor */}
-        <div className={`space-y-4 ${mobileView === "preview" ? "hidden lg:block" : ""}`}>
+        <div className={`min-w-0 space-y-4 ${mobileView === "preview" ? "hidden lg:block" : ""}`}>
           {aiErr && <div className="rounded-lg bg-danger/10 px-3 py-2 text-[12.5px] text-danger">{aiErr}</div>}
 
           {/* completeness */}
@@ -374,7 +374,7 @@ export default function CVPage() {
         </div>
 
         {/* Live preview */}
-        <div className={`${mobileView === "edit" ? "hidden lg:block" : ""} lg:sticky lg:top-[8.5rem] lg:h-[calc(100vh-10rem)] lg:overflow-y-auto`}>
+        <div className={`min-w-0 ${mobileView === "edit" ? "hidden lg:block" : ""} lg:sticky lg:top-[8.5rem] lg:h-[calc(100vh-10rem)] lg:overflow-y-auto`}>
           <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-faint">
             <CheckIcon size={13} className="text-success" /> ATS-friendly — downloads as selectable-text PDF
           </div>
