@@ -15,7 +15,7 @@ export function AdminOverview({ stats, live, refreshedAt, counts, emailOptedIn }
   const [range, setRange] = useState<Range>("d7");
   const v = stats?.visitors[range] ?? 0;
   const s = stats?.signups[range] ?? 0;
-  const conversion = v > 0 ? `${((s / v) * 100).toFixed(1)}% of visitors` : undefined;
+  const conversion = stats ? `${stats.signups.total.toLocaleString()} in total${v > 0 ? ` · ${((s / v) * 100).toFixed(1)}% of visitors` : ""}` : undefined;
   const pvPer = v > 0 && stats ? `${(stats.pageviews[range] / v).toFixed(1)} pages per visitor` : undefined;
   const firstDay = stats?.daily.find((d) => d.events > 0)?.day;
 
@@ -65,7 +65,7 @@ export function AdminOverview({ stats, live, refreshedAt, counts, emailOptedIn }
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Visitors" value={v} sub="unique people" />
             <Stat label="Page views" value={stats.pageviews[range]} sub={pvPer} />
-            <Stat label="Sign-ups" value={s} sub={conversion} />
+            <Stat label={`Sign-ups (${RANGES.find((r) => r.key === range)!.label})`} value={s} sub={conversion} />
             <Stat label="Active users" value={stats.active_users[range]} sub="signed in and used the site" />
           </div>
 

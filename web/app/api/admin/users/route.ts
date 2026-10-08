@@ -16,7 +16,7 @@ export async function GET(req: Request) {
       db.from("profiles").select("user_id, data").limit(5000),
       db.from("saved_jobs").select("user_id").limit(20000),
       db.from("cvs").select("user_id").limit(5000),
-      db.from("events").select("user_id, created_at").not("user_id", "is", null).order("created_at", { ascending: false }).limit(8000)
+      db.rpc("admin_user_activity")   // aggregated in SQL: fetching rows would cap at the API row limit
     ]);
     if (users.error) throw new Error(users.error.message);
 
@@ -28,8 +28,8 @@ export async function GET(req: Request) {
     const lastActive = new Map<string, string>();
     const events30 = new Map<string, number>();
     for (const e of (evs.data ?? []) as any[]) {
-      if (!lastActive.has(e.user_id)) lastActive.set(e.user_id, e.created_at); // rows are newest-first
-      events30.set(e.user_id, (events30.get(e.user_id) ?? 0) + 1);
+      if (e.last_active) lastActive.set(e.user_id, e.last_active);
+      events30.set(e.user_id, Number(e.events) || 0);
     }
 
     const now = Date.now();
