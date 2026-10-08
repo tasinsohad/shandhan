@@ -19,13 +19,25 @@ export function PageHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-4 sm:px-6">
+      <div className="relative mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-4 sm:px-6">
         <Link href="/" className="focus-ring mr-1 flex items-center gap-2.5 rounded-lg" aria-label="Sandhan home">
           <LogoMark size={28} />
           <span className="hidden text-[17px] font-bold tracking-[-0.02em] text-ink sm:inline">Sandhan</span>
         </Link>
 
-        {/* Compact nav for small screens (left of the account controls) */}
+        {/* Centered nav (desktop) */}
+        <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 sm:block" aria-label="Primary">
+          <Dock
+            items={[
+              { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, href: "/", active: active("/") },
+              { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", active: active("/circulars") },
+              { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv", active: active("/cv") },
+              { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about", active: active("/about") }
+            ]}
+          />
+        </nav>
+
+        {/* Compact nav for small screens */}
         <nav className="flex items-center gap-0.5 sm:hidden" aria-label="Primary">
           {[
             { href: "/", key: "nav.find" },
@@ -40,18 +52,7 @@ export function PageHeader() {
           ))}
         </nav>
 
-        {/* Nav + account (desktop) — right aligned */}
-        <div className="ml-auto flex items-center gap-3">
-          <nav className="hidden sm:block" aria-label="Primary">
-            <Dock
-              items={[
-                { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, href: "/", active: active("/") },
-                { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", active: active("/circulars") },
-                { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv", active: active("/cv") },
-                { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about", active: active("/about") }
-              ]}
-            />
-          </nav>
+        <div className="ml-auto flex items-center gap-2">
           <LangToggle />
           <AccountMenu />
         </div>

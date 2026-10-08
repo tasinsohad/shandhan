@@ -76,19 +76,21 @@ export function Header({
           <Logo size={30} />
         </button>
 
-        {/* Nav + account (desktop) — right aligned */}
-        <div className="ml-auto hidden items-center gap-3 md:flex">
-          <nav aria-label="Primary">
-            <Dock
-              items={[
-                { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, onClick: onShowSearch, active: !showSaved },
-                { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", badge: <CircularBadge /> },
-                { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv" },
-                { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about" }
-              ]}
-            />
-          </nav>
-          <LangToggle className="ml-1" />
+        {/* Centered nav (desktop) */}
+        <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block" aria-label="Primary">
+          <Dock
+            items={[
+              { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, onClick: onShowSearch, active: !showSaved },
+              { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", badge: <CircularBadge /> },
+              { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv" },
+              { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about" }
+            ]}
+          />
+        </nav>
+
+        {/* Account (desktop) */}
+        <div className="ml-auto hidden items-center gap-2 md:flex">
+          <LangToggle className="mr-1" />
           <AccountMenu onSaved={onToggleSaved} savedCount={savedCount} />
         </div>
 
