@@ -13,6 +13,11 @@ function sid(): string {
 /** Record a product-analytics event (best-effort, never throws, never blocks). */
 export async function track(type: string, meta?: Record<string, unknown>): Promise<void> {
   if (typeof window === "undefined") return;
+  // Keep the numbers honest: no local development traffic, and nothing from the
+  // admin panel itself (the admin watching the dashboard isn't a visitor).
+  const host = location.hostname;
+  if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost")) return;
+  if (host.startsWith("admin.") || location.pathname.startsWith("/admin")) return;
   try {
     let token = "";
     if (supabase) {

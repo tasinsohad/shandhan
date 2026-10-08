@@ -1,0 +1,72 @@
+"use client";
+import { useState } from "react";
+import { Card, DayBars, Stat, type AudienceStats } from "./shared";
+
+type Counts = { users: number; profiles: number; savedJobs: number; circulars: number; circularsNew24h: number };
+type Range = "d1" | "d7" | "d30";
+const RANGES: { key: Range; label: string }[] = [
+  { key: "d1", label: "24 hours" },
+  { key: "d7", label: "7 days" },
+  { key: "d30", label: "30 days" }
+];
+
+// Audience at a glance: who visited, who signed up, who is active.
+export function AdminOverview({ stats, counts, emailOptedIn }: { stats: AudienceStats | null; counts: Counts; emailOptedIn: number }) {
+  const [range, setRange] = useState<Range>("d7");
+  const v = stats?.visitors[range] ?? 0;
+  const s = stats?.signups[range] ?? 0;
+  const conversion = v > 0 ? `${((s / v) * 100).toFixed(1)}% of visitors` : undefined;
+  const pvPer = v > 0 && stats ? `${(stats.pageviews[range] / v).toFixed(1)} pages per visitor` : undefined;
+  const firstDay = stats?.daily.find((d) => d.events > 0)?.day;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-[15px] font-bold text-ink">Audience</h2>
+        <div className="ml-auto flex rounded-lg border border-line bg-surface p-0.5">
+          {RANGES.map((r) => (
+            <button key={r.key} onClick={() => setRange(r.key)} aria-pressed={range === r.key}
+              className={`focus-ring rounded-md px-2.5 py-1 text-[12px] font-semibold ${range === r.key ? "bg-ink text-white" : "text-muted hover:text-ink"}`}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {!stats ? (
+        <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-[12.5px] text-muted">Audience data isn’t available right now.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Visitors" value={v} sub="unique people" />
+            <Stat label="Page views" value={stats.pageviews[range]} sub={pvPer} />
+            <Stat label="Sign-ups" value={s} sub={conversion} />
+            <Stat label="Active users" value={stats.active_users[range]} sub="signed in and used the site" />
+          </div>
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Card title="Visitors per day" desc="Unique visitors, last 30 days.">
+              <DayBars data={stats.daily.map((d) => ({ day: d.day, value: d.visitors }))} />
+            </Card>
+            <Card title="Sign-ups per day" desc="New accounts, last 30 days.">
+              <DayBars data={stats.daily.map((d) => ({ day: d.day, value: d.signups }))} color="bg-success" />
+            </Card>
+          </div>
+
+          <p className="text-[11.5px] leading-5 text-faint">
+            A visitor is a signed-in account or, otherwise, one browser. Visits are counted from {firstDay ? `${firstDay} (when tracking was switched on)` : "when tracking was switched on"}; earlier traffic isn’t included.
+            Sign-ups are counted from the start. Local development and this admin panel are excluded.
+          </p>
+        </>
+      )}
+
+      <h2 className="pt-1 text-[15px] font-bold text-ink">Totals</h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Registered users" value={counts.users} />
+        <Stat label="Profiles filled" value={counts.profiles} sub={counts.users ? `${Math.round((counts.profiles / counts.users) * 100)}% of users` : undefined} />
+        <Stat label="Saved jobs" value={counts.savedJobs} />
+        <Stat label="Email alerts on" value={emailOptedIn} sub="users opted in" />
+      </div>
+    </div>
+  );
+}
