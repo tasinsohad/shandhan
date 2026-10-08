@@ -3,11 +3,13 @@ import type { NextRequest } from "next/server";
 
 // Host-based routing for the admin subdomain.
 // - admin.sandhan.xyz/* is served from the /admin app.
-// - On the main domain, /admin is hidden (redirect home), except in local dev
-//   where it's reachable directly for testing.
+// - TEMPORARY: /admin is also reachable on the main domain (e.g.
+//   www.sandhan.xyz/admin) until the admin.sandhan.xyz DNS is live. It stays
+//   server-side admin-gated (verifyAdmin on every /api/admin route), so the page
+//   only ever shows a login form to non-admins. Re-add the main-domain redirect
+//   once the subdomain resolves.
 export function middleware(req: NextRequest) {
   const host = (req.headers.get("host") || "").split(":")[0].toLowerCase();
-  const isLocal = host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1";
   const isAdminHost = host.startsWith("admin.");
   const { pathname } = req.nextUrl;
 
@@ -20,9 +22,6 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (!isLocal && pathname.startsWith("/admin")) {
-    return NextResponse.redirect(new URL("/", req.url));
-  }
   return NextResponse.next();
 }
 
