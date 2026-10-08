@@ -110,34 +110,20 @@ export function Header({
       {/* Mobile menu panel */}
       {menuOpen && (
         <>
-          <div className="fixed inset-0 z-20 bg-black/30 animate-fade-in md:hidden" onClick={close} />
           <div className="animate-fade-up absolute inset-x-3 top-full z-30 mt-1 rounded-2xl border border-line bg-surface p-3 shadow-pop sm:inset-x-4 md:hidden">
-            <nav className="flex flex-col gap-0.5" aria-label="Mobile">
-              <MenuRow icon={<SearchIcon size={19} />} active={!showSaved} onClick={() => { onShowSearch(); close(); }}>
-                {t("nav.find")}
-              </MenuRow>
-              <MenuRow icon={<BriefcaseIcon size={19} />} href="/circulars" onClick={close}>
-                {t("nav.circulars")}<CircularBadge />
-              </MenuRow>
-              <MenuRow icon={<FileTextIcon size={19} />} href="/cv" onClick={close}>
-                {t("nav.cv")}
-              </MenuRow>
-              {user && (
+            {/* Find jobs / Circulars / CV Builder / About live in the bottom bar on phones. */}
+            {user && (
+              <nav className="mb-2.5 flex flex-col gap-0.5 border-b border-line pb-2.5" aria-label="Account">
                 <MenuRow icon={<BookmarkIcon size={19} />} active={showSaved} onClick={() => { onToggleSaved(); close(); }}>
                   {t("nav.saved")}{savedCount > 0 ? ` (${savedCount})` : ""}
                 </MenuRow>
-              )}
-              {user && (
                 <MenuRow icon={<UserIcon size={19} />} href="/profile" onClick={close}>
                   {t("nav.profile")}
                 </MenuRow>
-              )}
-              <MenuRow icon={<InfoIcon size={19} />} href="/about" onClick={close}>
-                {t("nav.about")}
-              </MenuRow>
-            </nav>
+              </nav>
+            )}
 
-            <div className="my-2.5 flex items-center justify-between border-t border-line pt-2.5">
+            <div className="mb-2.5 flex items-center justify-between">
               <span className="px-1 text-[12px] font-medium text-muted">Language</span>
               <LangToggle />
             </div>
@@ -172,6 +158,9 @@ export function Header({
         </>
       )}
     </header>
+    {/* Page dimmer for the mobile menu. Lives outside <header>: the header's backdrop blur
+        would otherwise confine a fixed child to the header strip. */}
+    {menuOpen && <div className="fixed inset-0 z-20 bg-black/30 animate-fade-in md:hidden" onClick={close} />}
     <MobileNav onFind={onShowSearch} findActive={!showSaved} circularsBadge={<CircularBadge />} />
     </>
   );

@@ -77,30 +77,22 @@ export function PageHeader() {
       {/* Mobile menu panel */}
       {menuOpen && (
         <>
-          <div className="fixed inset-0 z-20 bg-black/30 animate-fade-in md:hidden" onClick={close} />
           <div className="animate-fade-up absolute inset-x-3 top-full z-30 mt-1 rounded-2xl border border-line bg-surface p-3 shadow-pop sm:inset-x-4 md:hidden">
-            <nav className="flex flex-col gap-0.5" aria-label="Mobile">
-              {NAV.map((n) => (
-                <Link key={n.href} href={n.href} onClick={close} aria-current={active(n.href) ? "page" : undefined} className={row(active(n.href))}>
-                  <span className="shrink-0 text-muted"><n.icon size={19} /></span>
-                  <span className="flex-1">{n.label}</span>
+            {/* Find jobs / Circulars / CV Builder / About live in the bottom bar on phones. */}
+            {user && (
+              <nav className="mb-2.5 flex flex-col gap-0.5 border-b border-line pb-2.5" aria-label="Account">
+                <Link href="/?saved=1" onClick={close} className={row(false)}>
+                  <span className="shrink-0 text-muted"><BookmarkIcon size={19} /></span>
+                  <span className="flex-1">{t("nav.saved")}</span>
                 </Link>
-              ))}
-              {user && (
-                <>
-                  <Link href="/?saved=1" onClick={close} className={row(false)}>
-                    <span className="shrink-0 text-muted"><BookmarkIcon size={19} /></span>
-                    <span className="flex-1">{t("nav.saved")}</span>
-                  </Link>
-                  <Link href="/profile" onClick={close} aria-current={active("/profile") ? "page" : undefined} className={row(active("/profile"))}>
-                    <span className="shrink-0 text-muted"><UserIcon size={19} /></span>
-                    <span className="flex-1">{t("nav.profile")}</span>
-                  </Link>
-                </>
-              )}
-            </nav>
+                <Link href="/profile" onClick={close} aria-current={active("/profile") ? "page" : undefined} className={row(active("/profile"))}>
+                  <span className="shrink-0 text-muted"><UserIcon size={19} /></span>
+                  <span className="flex-1">{t("nav.profile")}</span>
+                </Link>
+              </nav>
+            )}
 
-            <div className="my-2.5 flex items-center justify-between border-t border-line pt-2.5">
+            <div className="mb-2.5 flex items-center justify-between">
               <span className="px-1 text-[12px] font-medium text-muted">Language</span>
               <LangToggle />
             </div>
@@ -131,6 +123,9 @@ export function PageHeader() {
 
       <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
     </header>
+    {/* Page dimmer for the mobile menu. Lives outside <header>: the header's backdrop blur
+        would otherwise confine a fixed child to the header strip. */}
+    {menuOpen && <div className="fixed inset-0 z-20 bg-black/30 animate-fade-in md:hidden" onClick={close} />}
     <MobileNav />
     </>
   );
