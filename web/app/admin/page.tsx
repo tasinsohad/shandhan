@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { supabase } from "../../lib/supabase";
 import { LogoMark } from "../../components/Logo";
+import { AdminAI } from "../../components/AdminAI";
 import { SpinnerIcon, AlertIcon, LogOutIcon } from "../../components/icons";
 
 type Metrics = {
@@ -247,6 +248,8 @@ export default function AdminPage() {
                 </p>
               )}
             </div>
+
+            <AdminAI />
           </>
         )}
       </main>
