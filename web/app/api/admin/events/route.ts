@@ -14,8 +14,9 @@ export async function GET(req: Request) {
 
   const db = adminDb();
   try {
-    const [stats, recentQ, users] = await Promise.all([
+    const [stats, live, recentQ, users] = await Promise.all([
       db.rpc("admin_audience", { p_days: 30 }),
+      db.rpc("admin_live", { p_minutes: 5 }),
       db.from("events").select("id, user_id, type, path, meta, created_at").order("created_at", { ascending: false }).limit(80),
       db.auth.admin.listUsers({ page: 1, perPage: 1000 })
     ]);
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
       who: r.user_id ? (emailById.get(r.user_id) ?? "user") : "anon"
     }));
 
-    return Response.json({ stats: stats.data, recent });
+    return Response.json({ stats: stats.data, live: live.error ? null : live.data, recent });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : "events failed" }, { status: 500 });
   }

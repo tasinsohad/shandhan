@@ -32,6 +32,7 @@ export default function AdminPage() {
   const [state, setState] = useState<"loading" | "forbidden" | "error" | "ok">("loading");
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
+  const [refreshedAt, setRefreshedAt] = useState<number>(Date.now());
   const [errMsg, setErrMsg] = useState("");
   const [tab, setTab] = useState<Tab>("overview");
   const [email, setEmail] = useState("");
@@ -72,11 +73,24 @@ export default function AdminPage() {
     // Audience/activity is secondary: if it fails the rest of the panel still works.
     try {
       const ev = await adminFetch("/api/admin/events");
-      setInsights(ev.ok ? await ev.json() : null);
+      setInsights(ev.ok ? await ev.json() : null); setRefreshedAt(Date.now());
     } catch { setInsights(null); }
   }, []);
 
   useEffect(() => { if (ready && user) load(); }, [ready, user, load]);
+
+  // Keep audience numbers live: refresh quietly while the panel is open and visible.
+  useEffect(() => {
+    if (state !== "ok") return;
+    const id = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const ev = await adminFetch("/api/admin/events");
+        if (ev.ok) { setInsights(await ev.json()); setRefreshedAt(Date.now()); }
+      } catch { /* keep the last numbers */ }
+    }, 20000);
+    return () => clearInterval(id);
+  }, [state]);
 
   const doLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -187,7 +201,7 @@ export default function AdminPage() {
 
         {state === "ok" && metrics && (
           <>
-            {tab === "overview" && <AdminOverview stats={insights?.stats ?? null} counts={metrics.counts} emailOptedIn={metrics.email.optedIn} />}
+            {tab === "overview" && <AdminOverview stats={insights?.stats ?? null} live={insights?.live ?? null} refreshedAt={refreshedAt} counts={metrics.counts} emailOptedIn={metrics.email.optedIn} />}
 
             {tab === "users" && <AdminUsers />}
 

@@ -29,7 +29,8 @@ export type AudienceStats = {
   top_pages: { key: string; count: number }[];
 };
 export type RecentEvent = { id: number; type: string; path: string | null; meta: any; created_at: string; who: string };
-export type Insights = { stats: AudienceStats; recent: RecentEvent[] };
+export type LiveStats = { minutes: number; visitors: number; users: number; pages: { key: string; count: number }[] };
+export type Insights = { stats: AudienceStats; live?: LiveStats | null; recent: RecentEvent[] };
 
 export const EVENT_LABELS: Record<string, string> = {
   page_view: "Page view", search: "Search", job_open: "Job opened", job_apply: "Apply clicked",

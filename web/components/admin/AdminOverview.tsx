@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Card, DayBars, Stat, type AudienceStats } from "./shared";
+import { Breakdown, Card, DayBars, Stat, type AudienceStats, type LiveStats } from "./shared";
 
 type Counts = { users: number; profiles: number; savedJobs: number; circulars: number; circularsNew24h: number };
 type Range = "d1" | "d7" | "d30";
@@ -11,7 +11,7 @@ const RANGES: { key: Range; label: string }[] = [
 ];
 
 // Audience at a glance: who visited, who signed up, who is active.
-export function AdminOverview({ stats, counts, emailOptedIn }: { stats: AudienceStats | null; counts: Counts; emailOptedIn: number }) {
+export function AdminOverview({ stats, live, refreshedAt, counts, emailOptedIn }: { stats: AudienceStats | null; live: LiveStats | null; refreshedAt: number; counts: Counts; emailOptedIn: number }) {
   const [range, setRange] = useState<Range>("d7");
   const v = stats?.visitors[range] ?? 0;
   const s = stats?.signups[range] ?? 0;
@@ -21,6 +21,31 @@ export function AdminOverview({ stats, counts, emailOptedIn }: { stats: Audience
 
   return (
     <div className="space-y-4">
+      {live && (
+        <section className="rounded-[14px] border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
+            <div>
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-success">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+                </span>
+                Live now
+              </div>
+              <div className="mt-1 text-[34px] font-extrabold leading-none tracking-[-0.02em] text-ink">{live.visitors.toLocaleString()}</div>
+              <div className="mt-1.5 text-[11.5px] text-muted">
+                {live.visitors === 1 ? "visitor" : "visitors"} in the last {live.minutes} minutes · {live.users} signed in
+              </div>
+            </div>
+            <div className="min-w-[200px] flex-1">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Where they are</div>
+              <Breakdown rows={live.pages} empty="Nobody on the site right now." />
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-faint">Updates every 20 seconds · last updated {new Date(refreshedAt).toLocaleTimeString()}</p>
+        </section>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-[15px] font-bold text-ink">Audience</h2>
         <div className="ml-auto flex rounded-lg border border-line bg-surface p-0.5">
