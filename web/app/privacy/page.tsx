@@ -21,7 +21,7 @@ function PrivacyEn() {
   return (
     <>
       <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">Privacy Policy</h1>
-      <p className="mt-2 text-[13px] text-muted">Last updated: 7 October 2026</p>
+      <p className="mt-2 text-[13px] text-muted">Last updated: 10 October 2026</p>
 
       <P>
         Sandhan (“we”, “us”) is an independent job-search aggregator. This policy explains what personal
@@ -35,6 +35,14 @@ function PrivacyEn() {
         fill in a profile, we store the details you enter — your name, location, headline, experience level,
         education, skills, and job preferences — plus any jobs you choose to save. We do not ask for, and you
         should not enter, national ID numbers, financial information, or other sensitive identifiers.
+      </P>
+      <P>
+        To decide which version of Sandhan to show (Bangladesh or Philippines), our hosting provider tells us
+        the <strong>country</strong> your request comes from. We store only the resulting version (not your IP
+        address or location) in a cookie and, if you have an account, on the account. In the Philippines
+        version we also store how many searches you have made today, and, if you subscribe, your subscription
+        dates and the <strong>payment reference number</strong> and note you send us. We never receive or
+        store card or bank details.
       </P>
 
       <H>Why we use it</H>
@@ -87,7 +95,8 @@ function PrivacyEn() {
       <H>Cookies &amp; local storage</H>
       <P>
         We use your browser’s local storage to remember your session and, for visitors without an account, to
-        keep saved jobs on your device. We do not use advertising or tracking cookies.
+        keep saved jobs on your device. One cookie, <code>sandhan-region</code>, remembers which version of the
+        site you get. We do not use advertising or tracking cookies.
       </P>
 
       <H>Security</H>
@@ -113,7 +122,7 @@ function PrivacyBn() {
   return (
     <>
       <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">প্রাইভেসি পলিসি</h1>
-      <p className="mt-2 text-[13px] text-muted">সর্বশেষ হালনাগাদ: ৭ অক্টোবর ২০২৬</p>
+      <p className="mt-2 text-[13px] text-muted">সর্বশেষ হালনাগাদ: ১০ অক্টোবর ২০২৬</p>
 
       <P>
         সন্ধান (“আমরা”) একটি স্বাধীন চাকরি-অনুসন্ধান অ্যাগ্রিগেটর। এই পলিসিতে ব্যাখ্যা করা হয়েছে আমরা কী
@@ -127,6 +136,13 @@ function PrivacyBn() {
         পূরণ করলে আপনি যে তথ্য দেন তা রাখি — আপনার নাম, অবস্থান, হেডলাইন, অভিজ্ঞতার স্তর, শিক্ষা, দক্ষতা ও
         চাকরির পছন্দ — এবং আপনি যে চাকরিগুলো সেভ করেন। আমরা জাতীয় পরিচয়পত্র নম্বর, আর্থিক তথ্য বা অন্য
         সংবেদনশীল পরিচয়চিহ্ন চাই না, এবং আপনারও তা দেওয়া উচিত নয়।
+      </P>
+      <P>
+        সন্ধানের কোন সংস্করণ (বাংলাদেশ বা ফিলিপাইন) দেখানো হবে তা ঠিক করতে আমাদের হোস্টিং প্রোভাইডার জানায় আপনার
+        অনুরোধটি কোন <strong>দেশ</strong> থেকে এসেছে। আমরা শুধু সংস্করণটি (আপনার আইপি ঠিকানা বা অবস্থান নয়) একটি
+        কুকিতে এবং অ্যাকাউন্ট থাকলে অ্যাকাউন্টে রাখি। ফিলিপাইন সংস্করণে আজ কতটি সার্চ করেছেন তা, এবং সাবস্ক্রাইব
+        করলে সাবস্ক্রিপশনের তারিখ ও আপনার পাঠানো <strong>পেমেন্ট রেফারেন্স নম্বর</strong> রাখা হয়। আমরা কখনো
+        কার্ড বা ব্যাংকের তথ্য পাই না বা রাখি না।
       </P>
 
       <H>কেন ব্যবহার করি</H>
@@ -178,7 +194,8 @@ function PrivacyBn() {
       <H>কুকি ও লোকাল স্টোরেজ</H>
       <P>
         আমরা আপনার সেশন মনে রাখতে ব্রাউজারের লোকাল স্টোরেজ ব্যবহার করি এবং অ্যাকাউন্ট ছাড়া ভিজিটরদের জন্য সেভ
-        করা চাকরি আপনার ডিভাইসে রাখি। আমরা কোনো বিজ্ঞাপন বা ট্র্যাকিং কুকি ব্যবহার করি না।
+        করা চাকরি আপনার ডিভাইসে রাখি। <code>sandhan-region</code> নামের একটি কুকি মনে রাখে আপনি সাইটের কোন
+        সংস্করণ পাবেন। আমরা কোনো বিজ্ঞাপন বা ট্র্যাকিং কুকি ব্যবহার করি না।
       </P>
 
       <H>নিরাপত্তা</H>

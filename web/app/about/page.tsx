@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { PageHeader } from "../../components/PageHeader";
 import { useT } from "../../lib/i18n";
-import { SOURCE_NAMES } from "../../lib/sources";
+import { BD_VERSION_SOURCES, PH_VERSION_SOURCES } from "../../lib/sources";
+import { useMembership } from "../../lib/membership";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-7 text-[16px] font-bold tracking-[-0.01em] text-ink">{children}</h2>;
@@ -13,7 +14,8 @@ function P({ children }: { children: React.ReactNode }) {
 
 export default function AboutPage() {
   const { t } = useT();
-  const count = SOURCE_NAMES.length;
+  const { isPH } = useMembership();
+  const count = (isPH ? PH_VERSION_SOURCES : BD_VERSION_SOURCES).length;
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <PageHeader />

@@ -2,6 +2,28 @@
 import Link from "next/link";
 import { PageHeader } from "../../components/PageHeader";
 import { useT } from "../../lib/i18n";
+import { BD_SOURCE_NAMES, PH_SOURCE_NAMES, SOURCE_NAMES } from "../../lib/sources";
+
+// Every site Sandhan reads, grouped the way the two versions use them. Built
+// from the live source list so this page can't fall out of date.
+const INTL = SOURCE_NAMES.filter((n) => !BD_SOURCE_NAMES.includes(n) && !PH_SOURCE_NAMES.includes(n));
+const BD_CIRCULARS = ["BD Jobs Careers", "bdjobs", "Skill Jobs"];
+const PH_CIRCULARS = ["Kalibrr", "PhilJobNet"];
+
+function SourceLists({ bn = false }: { bn?: boolean }) {
+  const row = (label: string, names: readonly string[]) => (
+    <li className="mt-1.5 text-[14px] leading-7 text-ink/80"><strong className="text-ink">{label}</strong> {names.join(", ")}.</li>
+  );
+  return (
+    <ul className="mt-2 list-disc pl-5">
+      {row(bn ? "বাংলাদেশ সংস্করণ — চাকরি:" : "Bangladesh version — jobs:", BD_SOURCE_NAMES)}
+      {row(bn ? "বাংলাদেশ সংস্করণ — বিজ্ঞপ্তি:" : "Bangladesh version — circulars:", BD_CIRCULARS)}
+      {row(bn ? "ফিলিপাইন সংস্করণ — চাকরি:" : "Philippines version — jobs:", PH_SOURCE_NAMES)}
+      {row(bn ? "ফিলিপাইন সংস্করণ — বিজ্ঞপ্তি:" : "Philippines version — circulars:", PH_CIRCULARS)}
+      {row(bn ? "দুই সংস্করণেই — আন্তর্জাতিক ও রিমোট:" : "Both versions — international and remote:", INTL)}
+    </ul>
+  );
+}
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-7 text-[16px] font-bold tracking-[-0.01em] text-ink">{children}</h2>;
@@ -21,7 +43,7 @@ function TermsEn() {
   return (
     <>
       <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">Terms of Use</h1>
-      <p className="mt-2 text-[13px] text-muted">Last updated: 7 October 2026</p>
+      <p className="mt-2 text-[13px] text-muted">Last updated: 10 October 2026</p>
 
       <P>
         By using Sandhan you agree to these terms. If you do not agree, please do not use the service.
@@ -29,15 +51,45 @@ function TermsEn() {
 
       <H>What Sandhan is</H>
       <P>
-        Sandhan is a free, independent tool that searches public job boards and shows the results in one place.
+        Sandhan is an independent tool that searches public job boards and shows the results in one place. It
+        is free in Bangladesh and most other countries; visitors in the Philippines get a separate version with
+        a free plan and a paid subscription (see below).
         It is <strong>not</strong> a job board itself and is <strong>not</strong> affiliated with, endorsed by,
         or sponsored by any company or job board it lists. Every listing links to the original posting — always
         verify details on the employer’s own page before applying.
       </P>
 
+      <H>Sources we search</H>
+      <P>
+        Sandhan reads job listings from the sites below. Greenhouse, Ashby and Lever are hiring platforms: from
+        those we read the public job boards of a selected list of employers. Each listing is shown with the name
+        of its source and a link back to the original posting.
+      </P>
+      <SourceLists />
+      <P>
+        Sandhan is not affiliated with, endorsed by, or sponsored by any of these sites. All listings, logos
+        and trademarks belong to their owners. If you operate one of these sites and want your listings
+        removed, contact us through the {devLink("developer page")} and we will remove them promptly.
+      </P>
+
+      <H>The Philippines version and subscriptions</H>
+      <P>
+        Which version you see is decided by the country you visit from, and is then saved on your account. In
+        the Philippines version an account is required to search. The free plan allows 3 searches per day and
+        shows 3 results per search; match scores, the CV builder, saved jobs, email alerts and job circulars
+        need a subscription.
+      </P>
+      <P>
+        Subscriptions are paid directly to the operator using the instructions on the plans page, and are
+        switched on by us after we confirm your payment. A subscription covers a fixed period, shown on the
+        plans page once active, and ends on its end date. It does not renew automatically and nothing is
+        charged again unless you pay again. If you have paid and your account has not been unlocked, contact
+        us through the {devLink("developer page")}.
+      </P>
+
       <H>Accounts</H>
       <P>
-        An account is optional and free. You are responsible for the accuracy of the information you provide and
+        In the Bangladesh version an account is optional and free. You are responsible for the accuracy of the information you provide and
         for activity under your account. Provide only information you are comfortable sharing, and do not enter
         sensitive identifiers such as national ID or financial details.
       </P>
@@ -91,7 +143,7 @@ function TermsBn() {
   return (
     <>
       <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">ব্যবহারের শর্ত</h1>
-      <p className="mt-2 text-[13px] text-muted">সর্বশেষ হালনাগাদ: ৭ অক্টোবর ২০২৬</p>
+      <p className="mt-2 text-[13px] text-muted">সর্বশেষ হালনাগাদ: ১০ অক্টোবর ২০২৬</p>
 
       <P>
         সন্ধান ব্যবহার করে আপনি এই শর্তগুলোতে সম্মত হচ্ছেন। সম্মত না হলে অনুগ্রহ করে সেবাটি ব্যবহার করবেন না।
@@ -105,9 +157,30 @@ function TermsBn() {
         নিয়োগদাতার নিজস্ব পেজে বিস্তারিত যাচাই করুন।
       </P>
 
+      <H>যেসব সোর্স আমরা খুঁজি</H>
+      <P>
+        সন্ধান নিচের সাইটগুলো থেকে চাকরির তালিকা পড়ে। Greenhouse, Ashby ও Lever হলো নিয়োগ প্ল্যাটফর্ম — সেখান
+        থেকে আমরা নির্বাচিত কিছু নিয়োগদাতার পাবলিক জব বোর্ড পড়ি। প্রতিটি তালিকার সাথে তার সোর্সের নাম এবং মূল
+        পোস্টের লিংক দেখানো হয়।
+      </P>
+      <SourceLists bn />
+      <P>
+        সন্ধান এসব সাইটের কোনোটির সাথে সম্পর্কিত, অনুমোদিত বা স্পন্সরকৃত নয়। সব তালিকা, লোগো ও ট্রেডমার্ক
+        সেগুলোর মালিকদের। আপনি এসব সাইটের কোনোটি পরিচালনা করলে এবং আপনার তালিকা সরাতে চাইলে {devLink("ডেভেলপার পেজ")}-এর
+        মাধ্যমে যোগাযোগ করুন, আমরা দ্রুত সরিয়ে দেব।
+      </P>
+
+      <H>ফিলিপাইন সংস্করণ ও সাবস্ক্রিপশন</H>
+      <P>
+        আপনি কোন দেশ থেকে ভিজিট করছেন তার ভিত্তিতে সংস্করণ ঠিক হয় এবং পরে তা আপনার অ্যাকাউন্টে সংরক্ষিত থাকে।
+        বাংলাদেশ সংস্করণ ফ্রি। ফিলিপাইন সংস্করণে খুঁজতে অ্যাকাউন্ট লাগে; ফ্রি প্ল্যানে দিনে ৩টি সার্চ ও প্রতি
+        সার্চে ৩টি ফলাফল দেখা যায়, বাকি সুবিধার জন্য সাবস্ক্রিপশন লাগে। সাবস্ক্রিপশনের টাকা সরাসরি অপারেটরকে দিতে
+        হয়, পেমেন্ট নিশ্চিত হলে আমরা তা চালু করি; এটি নির্দিষ্ট মেয়াদের জন্য এবং নিজে থেকে নবায়ন হয় না।
+      </P>
+
       <H>অ্যাকাউন্ট</H>
       <P>
-        অ্যাকাউন্ট ঐচ্ছিক ও ফ্রি। আপনি যে তথ্য দেন তার সঠিকতা এবং আপনার অ্যাকাউন্টের অধীনে কার্যকলাপের জন্য আপনি
+        বাংলাদেশ সংস্করণে অ্যাকাউন্ট ঐচ্ছিক ও ফ্রি। আপনি যে তথ্য দেন তার সঠিকতা এবং আপনার অ্যাকাউন্টের অধীনে কার্যকলাপের জন্য আপনি
         দায়ী। শুধু যে তথ্য ভাগ করতে আপনি স্বাচ্ছন্দ্য বোধ করেন তা-ই দিন, এবং জাতীয় পরিচয়পত্র বা আর্থিক তথ্যের
         মতো সংবেদনশীল পরিচয়চিহ্ন দেবেন না।
       </P>

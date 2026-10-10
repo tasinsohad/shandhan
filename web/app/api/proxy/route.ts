@@ -18,7 +18,9 @@ const ALLOWED_HOSTS = new Set([
   "myjobs.com.bd",
   "www.myjobs.com.bd",
   // Philippines
-  "www.kalibrr.com"
+  "www.kalibrr.com",
+  "ph.jobstreet.com",
+  "philjobnet.gov.ph"
 ]);
 
 export async function GET(req: Request) {

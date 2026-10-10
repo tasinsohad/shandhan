@@ -16,13 +16,13 @@ export type SourceStatus = {
 export const SOURCE_NAMES = [
   "bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
   "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
-  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring", "Kalibrr"
+  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring", "Kalibrr", "JobStreet", "PhilJobNet"
 ] as const;
 
 /** Boards that only carry Bangladesh jobs. */
 export const BD_SOURCE_NAMES: readonly string[] = ["bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs"];
 /** Boards that only carry Philippines jobs. */
-export const PH_SOURCE_NAMES: readonly string[] = ["Kalibrr"];
+export const PH_SOURCE_NAMES: readonly string[] = ["Kalibrr", "JobStreet", "PhilJobNet"];
 /** What each version of the site searches: its own country's boards plus the
  *  international + remote ones. */
 export const BD_VERSION_SOURCES: string[] = SOURCE_NAMES.filter((n) => !PH_SOURCE_NAMES.includes(n));
@@ -1208,6 +1208,102 @@ async function fetchKalibrr(query: string, signal?: AbortSignal): Promise<Job[]>
   return [...first, ...second].map(mapKalibrr).slice(0, 280);
 }
 
+/* ---------------- JobStreet Philippines (via proxy) ---------------- */
+type JobStreetJob = {
+  id: string | number; title: string; companyName?: string; advertiser?: { description?: string };
+  locations?: { label?: string }[]; workTypes?: string[];
+  workArrangements?: { displayText?: string };
+  salaryLabel?: string; listingDate?: string; teaser?: string; bulletPoints?: string[];
+  classifications?: { classification?: { description?: string }; subclassification?: { description?: string } }[];
+  branding?: { serpLogoUrl?: string };
+};
+
+function mapJobStreet(j: JobStreetJob): Job {
+  const company = j.companyName || j.advertiser?.description || "Unknown";
+  const loc = j.locations?.[0]?.label || "Philippines";
+  const cls = j.classifications?.[0];
+  const field = [cls?.classification?.description, cls?.subclassification?.description].filter(Boolean).join(" · ");
+  const body = [j.teaser, ...(j.bulletPoints ?? [])].filter(Boolean).join(" · ");
+  const text = `${j.title} ${company} ${field} ${body}`;
+  const arrangement = (j.workArrangements?.displayText || "").toLowerCase();
+  const logo = j.branding?.serpLogoUrl && j.branding.serpLogoUrl.startsWith("https://") ? j.branding.serpLogoUrl : undefined;
+  return {
+    id: `jobstreet-${j.id}`,
+    title: j.title,
+    company,
+    location: loc,
+    region: "Philippines",
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: j.salaryLabel || "Not disclosed",
+    posted: j.listingDate ? timeAgo(j.listingDate) : "Recent",
+    ts: toTs(j.listingDate),
+    workMode: arrangement.includes("remote") ? "Remote" : arrangement.includes("hybrid") ? "Hybrid" : "Onsite",
+    source: "JobStreet",
+    apply_link: `https://ph.jobstreet.com/job/${j.id}`,
+    logo,
+    snippet: [[(j.workTypes ?? []).join(", "), field].filter(Boolean).join(" · "), clean(body, 420)].filter(Boolean).join(". ")
+  } as Job;
+}
+
+async function fetchJobStreetPage(query: string, page: number, signal?: AbortSignal): Promise<JobStreetJob[]> {
+  const q = query.trim();
+  const url = `https://ph.jobstreet.com/api/jobsearch/v5/search?siteKey=PH-Main&where=Philippines&pageSize=100&page=${page}&locale=en-PH${q ? `&keywords=${encodeURIComponent(q)}` : "&sortmode=ListedDate"}`;
+  const res = await fetch(proxied(url), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`JobStreet: HTTP ${res.status}`);
+  const data = await res.json();
+  if (data?.error) throw new Error(`JobStreet: ${data.error}`);
+  return ((data?.data ?? []) as JobStreetJob[]).filter((j) => j && j.id && j.title);
+}
+
+async function fetchJobStreet(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const first = await fetchJobStreetPage(query, 1, signal);
+  const second = first.length === 100 ? await fetchJobStreetPage(query, 2, signal).catch(() => []) : [];
+  return [...first, ...second].map(mapJobStreet).slice(0, 280);
+}
+
+/* ---------------- PhilJobNet (Philippine government job portal, via proxy) ---------------- */
+async function fetchPhilJobNet(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const q = query.trim();
+  const url = q ? `https://philjobnet.gov.ph/job-vacancies/0/${encodeURIComponent(q)}/0` : "https://philjobnet.gov.ph/job-vacancies/";
+  const res = await fetch(proxied(url), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`PhilJobNet: HTTP ${res.status}`);
+  const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  const txt = (el: Element | null) => (el?.textContent || "").replace(/\s+/g, " ").trim();
+  const out: Job[] = [];
+  doc.querySelectorAll('a[href^="/job-vacancies/job/"]').forEach((a) => {
+    const href = a.getAttribute("href") || "";
+    const id = href.split("-").pop() || href;
+    const title = txt(a.querySelector(".jobtitle"));
+    if (!title) return;
+    const company = txt(a.querySelector(".companytitle")) || "Unknown";
+    const info = Array.from(a.querySelectorAll(".jobinfo .col-sm-12")).map((d) => txt(d));
+    const loc = info[0] || "Philippines";
+    const pay = txt(a.querySelector(".salary"));
+    const extras = info.slice(1).filter((s) => s && !/not specified/i.test(s));
+    const text = `${title} ${company} ${extras.join(" ")}`;
+    const img = a.querySelector("img")?.getAttribute("src") || "";
+    out.push({
+      id: `philjobnet-${id}`,
+      title: title.replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase()),
+      company: company.replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase()),
+      location: loc.replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase()),
+      region: "Philippines",
+      category: detectCategory(text),
+      tech_tags: detectTechTags(text).slice(0, 8),
+      salary: pay && !/not specified/i.test(pay) ? pay : "Not disclosed",
+      posted: "Recent",
+      ts: 0,
+      workMode: "Onsite",
+      source: "PhilJobNet",
+      apply_link: `https://philjobnet.gov.ph${href}`,
+      logo: img.startsWith("https://") ? img.split("?")[0] : undefined,
+      snippet: [`Listed on PhilJobNet, the Philippine government job portal`, ...extras].join(". ")
+    } as Job);
+  });
+  return out;
+}
+
 /* ---------------- Progressive runner ---------------- */
 
 const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, signal?: AbortSignal) => Promise<Job[]> }> = [
@@ -1229,7 +1325,9 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
   { name: "Himalayas", fn: fetchHimalayas },
   { name: "We Work Remotely", fn: fetchWWR },
   { name: "HN Hiring", fn: fetchHackerNews },
-  { name: "Kalibrr", fn: fetchKalibrr }
+  { name: "Kalibrr", fn: fetchKalibrr },
+  { name: "JobStreet", fn: fetchJobStreet },
+  { name: "PhilJobNet", fn: fetchPhilJobNet }
 ];
 
 export type ProgressUpdate = { jobs: Job[]; statuses: SourceStatus[]; done: boolean; background: boolean };

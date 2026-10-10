@@ -328,6 +328,43 @@ async function fetchKalibrrCirculars(signal?: AbortSignal): Promise<Circular[]> 
   return out;
 }
 
+/* ---------------- Philippines: PhilJobNet (government job portal, newest vacancies) ---------------- */
+async function fetchPhilJobNetCirculars(signal?: AbortSignal): Promise<Circular[]> {
+  const res = await fetch("https://philjobnet.gov.ph/job-vacancies/", {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; Sandhan/1.0; +https://www.sandhan.xyz)", Accept: "text/html" },
+    cache: "no-store", signal
+  });
+  if (!res.ok) throw new Error(`PhilJobNet HTTP ${res.status}`);
+  const html = await res.text();
+  const nice = (s: string) => clean(s, 200).replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase());
+  const out: Circular[] = [];
+  const cards = html.split('<a href="/job-vacancies/job/').slice(1);
+  for (const card of cards) {
+    const slug = card.slice(0, card.indexOf('"'));
+    const pick = (re: RegExp) => { const m = re.exec(card); return m ? nice(m[1]) : ""; };
+    const title = pick(/class="jobtitle">([\s\S]*?)<\/h1>/);
+    if (!slug || !title) continue;
+    const org = pick(/class="companytitle">([\s\S]*?)<\/span>/) || null;
+    const location = pick(/bi-geo-alt[^>]*><\/i>([\s\S]*?)<\/div>/) || "Philippines";
+    const logo = /<img src="(https:\/\/[^"?]+)/.exec(card)?.[1] ?? null;
+    out.push({
+      region: "ph",
+      source: "PhilJobNet",
+      source_ref: slug.split("-").pop() || slug,
+      title,
+      organization: org,
+      type: classifyPH(`${title} ${org ?? ""}`),
+      location,
+      deadline: null,
+      published_at: null,
+      apply_link: `https://philjobnet.gov.ph/job-vacancies/job/${slug}`,
+      image_url: httpsUrlOrNull(logo),
+      excerpt: "Listed on PhilJobNet, the Philippine government job portal."
+    });
+  }
+  return out;
+}
+
 /** All source adapters for the circular cron. Add more here (JSON-safe only;
  *  no DOMParser — this runs in a Node route, not the browser). */
 export async function collectCirculars(signal?: AbortSignal): Promise<Circular[]> {
@@ -335,7 +372,8 @@ export async function collectCirculars(signal?: AbortSignal): Promise<Circular[]
     fetchBDJobsCareersCirculars(3, signal),
     fetchBdjobsCirculars(signal),
     fetchSkillJobsCirculars(signal),
-    fetchKalibrrCirculars(signal)
+    fetchKalibrrCirculars(signal),
+    fetchPhilJobNetCirculars(signal)
   ]);
   const out: Circular[] = [];
   const seen = new Set<string>();
