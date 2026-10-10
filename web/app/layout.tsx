@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Noto_Sans_Bengali } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { AuthProvider } from "../lib/auth";
+import { MembershipProvider } from "../lib/membership";
 import { LangProvider } from "../lib/i18n";
 import { PWA } from "../components/PWA";
 import { ActivityTracker } from "../components/ActivityTracker";
@@ -64,9 +65,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${bengali.variable}`}>
+      <head>
+        {/* Mark the page with the visitor's version before first paint so
+            version-specific navigation never flashes. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.region=/(?:^|; )sandhan-region=ph(?:;|$)/.test(document.cookie)?"ph":"bd"}catch(e){}` }} />
+      </head>
       <body className="font-sans antialiased">
         <LangProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider><MembershipProvider>{children}</MembershipProvider></AuthProvider>
           <PWA />
           <ActivityTracker />
         </LangProvider>

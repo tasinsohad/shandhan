@@ -2,22 +2,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SpinnerIcon, SearchIcon, ChevronDownIcon } from "../icons";
 import { adminFetch, ago, eventLabel } from "./shared";
+import { GrantControl, subAction } from "./AdminSubscriptions";
 
 type U = {
   id: string; email: string; created_at: string; last_sign_in_at: string | null;
   confirmed: boolean; suspended: boolean; is_admin: boolean;
   name: string; headline: string; has_profile: boolean; email_alerts: boolean;
   saved: number; has_cv: boolean; last_active: string | null; events: number;
+  region: "bd" | "ph"; sub_expires: string | null; subscribed: boolean;
 };
 type Detail = {
   profile: null | { fullName: string; headline: string; location: string; experienceLevel: string; yearsExperience: string; education: string; skills: string[]; desiredTitles: string[]; emailAlerts: boolean };
   saved: number; cv_updated_at: string | null;
   events: { id: number; type: string; path: string | null; meta: any; created_at: string }[];
 };
-type Filter = "all" | "active" | "suspended" | "unconfirmed" | "alerts";
+type Filter = "all" | "active" | "suspended" | "unconfirmed" | "alerts" | "ph" | "subscribed";
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "active", label: "Active (7d)" },
+  { key: "ph", label: "Philippines" },
+  { key: "subscribed", label: "Subscribed" },
   { key: "alerts", label: "Alerts on" },
   { key: "unconfirmed", label: "Unconfirmed" },
   { key: "suspended", label: "Suspended" }
@@ -61,6 +65,13 @@ function UserPanel({ u, onChanged }: { u: U; onChanged: () => void }) {
     const j = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) { setErr(j.error || "Action failed"); return; }
+    onChanged();
+  };
+  const sub = async (body: Record<string, unknown>) => {
+    setBusy("sub"); setErr(null);
+    const e = await subAction(body);
+    setBusy(null);
+    if (e) { setErr(e); return; }
     onChanged();
   };
   const remove = async () => {
@@ -121,6 +132,26 @@ function UserPanel({ u, onChanged }: { u: U; onChanged: () => void }) {
         </div>
       )}
 
+      {/* Version + subscription (the paid Philippines version) */}
+      <div className="mt-4 border-t border-line pt-3">
+        <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-faint">Version and subscription</div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
+          <span className="text-muted">Version: <b className="text-ink">{u.region === "ph" ? "Philippines (paid)" : "Bangladesh (free)"}</b></span>
+          <button onClick={() => sub({ action: "set_region", user_id: u.id, region: u.region === "ph" ? "bd" : "ph" })} disabled={!!busy} className={btn}>
+            Move to {u.region === "ph" ? "Bangladesh (free)" : "Philippines (paid)"}
+          </button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
+          <span className="text-muted">
+            Subscription: <b className="text-ink">{u.subscribed ? `active until ${new Date(u.sub_expires as string).toLocaleDateString()}` : u.sub_expires ? `expired ${new Date(u.sub_expires).toLocaleDateString()}` : "none"}</b>
+          </span>
+          <GrantControl label={u.subscribed ? "Extend" : "Give subscription"} disabled={!!busy}
+            onGrant={(length) => sub({ action: "grant", user_id: u.id, ...length })} />
+          {u.sub_expires && <button onClick={() => sub({ action: "cancel", user_id: u.id })} disabled={!!busy} className="focus-ring rounded-lg border border-danger/30 px-3 py-2 text-[12.5px] font-semibold text-danger hover:bg-danger/5 disabled:opacity-50">Cancel subscription</button>}
+        </div>
+        {u.region !== "ph" && <p className="mt-1.5 text-[11.5px] text-faint">Giving a subscription also moves the account to the Philippines version.</p>}
+      </div>
+
       {/* Actions */}
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
         {u.is_admin ? (
@@ -176,6 +207,8 @@ export function AdminUsers() {
       if (filter === "suspended") return u.suspended;
       if (filter === "unconfirmed") return !u.confirmed;
       if (filter === "alerts") return u.email_alerts;
+      if (filter === "ph") return u.region === "ph";
+      if (filter === "subscribed") return u.subscribed;
       if (filter === "active") return !!u.last_active && new Date(u.last_active).getTime() > weekAgo;
       return true;
     });
@@ -219,6 +252,8 @@ export function AdminUsers() {
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink">{u.email}</span>
                       {u.is_admin && <Badge tone="ink">ADMIN</Badge>}
+                      {u.region === "ph" && <Badge tone="brand">PH</Badge>}
+                      {u.subscribed && <Badge tone="success">SUBSCRIBED</Badge>}
                       {u.suspended && <Badge tone="danger">SUSPENDED</Badge>}
                       {!u.confirmed && <Badge tone="muted">UNCONFIRMED</Badge>}
                     </span>

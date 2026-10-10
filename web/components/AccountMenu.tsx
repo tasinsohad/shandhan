@@ -64,6 +64,9 @@ export function AccountMenu({ onSaved, savedCount = 0 }: { onSaved?: () => void;
             <Link href="/profile" onClick={() => setOpen(false)} role="menuitem" className={menuItem}>
               <UserIcon size={16} className="text-muted" /> {t("nav.profile")}
             </Link>
+            <Link href="/upgrade" onClick={() => setOpen(false)} role="menuitem" className={`ph-only ${menuItem}`}>
+              <UserIcon size={16} className="text-muted" /> Subscription
+            </Link>
             {onSaved ? (
               <button onClick={() => { setOpen(false); onSaved(); }} role="menuitem" className={menuItem}>
                 <BookmarkIcon size={16} className="text-muted" /> {t("nav.saved")}{savedCount > 0 ? ` (${savedCount})` : ""}

@@ -13,12 +13,17 @@ export function isAdminEmail(email?: string | null): boolean {
   return !!email && adminEmails().includes(email.toLowerCase());
 }
 
+/** Next.js caches GET fetches made while handling a request, and Supabase reads
+ *  are GETs, so without this a route can keep answering with rows it read
+ *  earlier (a subscription that was just granted would still look missing). */
+export const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
+
 /** Service-role client for admin reads/writes (bypasses RLS). Server-only. */
 export function adminDb(): SupabaseClient<any> {
   return createClient<any>(
     process.env.NEXT_PUBLIC_SUPABASE_URL as string,
     process.env.SUPABASE_SERVICE_ROLE_KEY as string,
-    { auth: { persistSession: false } }
+    { auth: { persistSession: false }, global: { fetch: noStoreFetch } }
   );
 }
 
@@ -37,7 +42,7 @@ export async function verifyAdmin(req: Request): Promise<AdminAuth> {
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) return { ok: false, status: 401, error: "Not signed in" };
 
-  const sb = createClient(url, anon, { auth: { persistSession: false } });
+  const sb = createClient(url, anon, { auth: { persistSession: false }, global: { fetch: noStoreFetch } });
   const { data, error } = await sb.auth.getUser(token);
   if (error || !data.user) return { ok: false, status: 401, error: "Invalid session" };
   if (!isAdminEmail(data.user.email)) return { ok: false, status: 403, error: "Not an admin" };

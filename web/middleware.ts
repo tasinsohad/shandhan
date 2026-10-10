@@ -1,5 +1,22 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { REGION_COOKIE, regionFromCountry } from "./lib/region";
+
+/** Tell the browser which version this visitor gets. In production that comes
+ *  from the visitor's country; on a local dev host `?region=ph` (or `bd`)
+ *  switches it for testing and the choice sticks. */
+function withRegion(req: NextRequest, res: NextResponse, isLocal: boolean): NextResponse {
+  const current = req.cookies.get(REGION_COOKIE)?.value;
+  let region: string | undefined;
+  if (isLocal) {
+    const q = req.nextUrl.searchParams.get("region");
+    region = q === "ph" || q === "bd" ? q : current ? undefined : "bd";
+  } else {
+    region = regionFromCountry(req.headers.get("x-vercel-ip-country"));
+  }
+  if (region && region !== current) res.cookies.set(REGION_COOKIE, region, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
+  return res;
+}
 
 // Host-based routing for the admin subdomain.
 // - admin.sandhan.xyz/* is served from the /admin app.
@@ -24,7 +41,7 @@ export function middleware(req: NextRequest) {
   if (!isLocal && pathname.startsWith("/admin")) {
     return NextResponse.redirect(new URL("/", req.url));
   }
-  return NextResponse.next();
+  return withRegion(req, NextResponse.next(), isLocal);
 }
 
 export const config = {

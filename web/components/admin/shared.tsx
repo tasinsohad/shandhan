@@ -36,7 +36,7 @@ export type Insights = { stats: AudienceStats; live?: LiveStats | null; recent: 
 export const EVENT_LABELS: Record<string, string> = {
   page_view: "Page view", search: "Search", job_open: "Job opened", job_apply: "Apply clicked",
   job_save: "Job saved", cv_download: "CV downloaded", cv_ai: "CV AI used", circular_open: "Circular opened",
-  signin: "Sign in", signup: "Sign up", profile_save: "Profile saved", alerts_toggle: "Alerts toggled", filter: "Filter used"
+  signin: "Sign in", signup: "Sign up", profile_save: "Profile saved", alerts_toggle: "Alerts toggled", filter: "Filter used", upgrade_view: "Viewed plans", payment_request: "Sent payment"
 };
 export const eventLabel = (t: string) => EVENT_LABELS[t] ?? t;
 

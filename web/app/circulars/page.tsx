@@ -6,6 +6,7 @@ import { CIRCULAR_TYPES, type CircularType } from "../../lib/circulars";
 import { PageHeader } from "../../components/PageHeader";
 import { useT } from "../../lib/i18n";
 import { track } from "../../lib/track";
+import { useMembership } from "../../lib/membership";
 import { ExternalIcon, MapPinIcon, AlertIcon } from "../../components/icons";
 
 type Row = {
@@ -68,6 +69,7 @@ function TypeBadge({ type }: { type: CircularType }) {
 
 export default function CircularsPage() {
   const { t } = useT();
+  const { isPH } = useMembership();
   const [filter, setFilter] = useState<"all" | CircularType>("all");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,6 +110,19 @@ export default function CircularsPage() {
       setNewSince(count ?? 0);
     })();
   }, []);
+
+  if (isPH) {
+    return (
+      <div className="flex min-h-screen flex-col bg-bg">
+        <PageHeader />
+        <main className="mx-auto max-w-[520px] flex-1 px-4 py-16 text-center">
+          <h1 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink">Circulars aren’t available here yet</h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted">Job circulars for the Philippines are on the way. In the meantime, search remote and international jobs.</p>
+          <Link href="/" className="focus-ring mt-5 inline-flex rounded-xl bg-brand px-5 py-2.5 text-[14px] font-semibold text-brand-contrast hover:bg-brand-hover">Search jobs</Link>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-bg">

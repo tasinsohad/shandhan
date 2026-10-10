@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
-import { searchJobsProgressive, SOURCE_NAMES, type SourceStatus } from "../lib/sources";
+import { searchJobsProgressive, SOURCE_NAMES, INTL_SOURCE_NAMES, type SourceStatus } from "../lib/sources";
 import type { Job } from "../lib/parse";
 import { queryRelevance } from "../lib/parse";
 import { useSavedJobs } from "../lib/store";
@@ -11,6 +11,8 @@ import { useProfile } from "../lib/profile";
 import { matchJob, jobLevel, JOB_LEVELS, type MatchResult } from "../lib/match";
 import { supabase } from "../lib/supabase";
 import { track } from "../lib/track";
+import { authHeader, useMembership } from "../lib/membership";
+import { FREE_RESULTS, FREE_SEARCHES_PER_DAY } from "../lib/region";
 
 import { Header } from "../components/Header";
 import { Hero } from "../components/Hero";
@@ -20,6 +22,7 @@ import { JobCard } from "../components/JobCard";
 import { JobDetail } from "../components/JobDetail";
 import { SourceBar } from "../components/SourceBar";
 import { SignInModal } from "../components/SignInModal";
+import { FreePlanBar, LockedResults } from "../components/UpgradeGate";
 import { JobListSkeleton, DetailSkeleton } from "../components/Skeletons";
 import { LogoMark } from "../components/Logo";
 import { AlertIcon, BookmarkIcon, SearchIcon, SlidersIcon, XIcon } from "../components/icons";
@@ -112,6 +115,9 @@ function Inner() {
   const { user } = useAuth();
   const { t } = useT();
   const { profile, complete: profileComplete } = useProfile();
+  const member = useMembership();
+  // The Philippines version searches international + remote boards only.
+  const sourceNames = member.isPH ? INTL_SOURCE_NAMES : SOURCE_NAMES;
   const abortRef = useRef<AbortController | null>(null);
   const [shown, setShown] = useState(PAGE_SIZE);
   const listRef = useRef<HTMLDivElement>(null);
@@ -134,7 +140,7 @@ function Inner() {
         setStatuses(u.statuses);
         if (u.background) { setLoading(false); setCollecting(true); }
         if (u.jobs.length > 0) setSelectedId((prev) => prev ?? u.jobs[0].id);
-      }, ctrl.signal);
+      }, ctrl.signal, member.isPH ? INTL_SOURCE_NAMES : undefined);
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") {
         setStatuses([{ name: "Search", state: "failed", count: 0, error: e instanceof Error ? e.message : "Search failed" }]);
@@ -147,15 +153,29 @@ function Inner() {
       // matches against every opted-in user, server-side). Best-effort.
       if (!ctrl.signal.aborted) void ingestForAlerts(latest);
     }
-  }, []);
+  }, [member.isPH]);
 
   const stop = () => abortRef.current?.abort();
 
-  const doSearch = useCallback((q: string) => {
+  const doSearch = useCallback(async (q: string) => {
+    // Paid version: an account is required, and the server decides whether
+    // this search is allowed (subscribers always; free accounts 3 a day).
+    if (member.isPH) {
+      if (!user) { setSignInOpen(true); return; }
+      try {
+        const res = await fetch("/api/search/start", { method: "POST", headers: await authHeader() });
+        const j = await res.json();
+        if (typeof j.searchesLeft === "number") member.setSearchesLeft(j.searchesLeft);
+        if (!j.allowed) {
+          if (j.reason === "signin") setSignInOpen(true);
+          return;
+        }
+      } catch { return; }
+    }
     setUserSearched(true); setShowSaved(false); setMobileFilters(false);
     void track("search", { q: q.trim().slice(0, 100) });
     run(q);
-  }, [run]);
+  }, [run, member, user]);
 
   const onExample = useCallback((q: string) => { setWhat(q); doSearch(q); }, [doSearch]);
 
@@ -222,7 +242,7 @@ function Inner() {
 
   // Per-job match scores against the user's profile. Personalization is an
   // account perk: signed-in with a complete profile. Anyone can search/apply.
-  const matchEnabled = Boolean(user && profileComplete && profile);
+  const matchEnabled = Boolean(user && profileComplete && profile) && !member.locked;
   const matches = useMemo(() => {
     const m = new Map<string, MatchResult>();
     if (matchEnabled && profile) for (const j of base) m.set(j.id, matchJob(j, profile));
@@ -243,9 +263,15 @@ function Inner() {
     return showSaved ? out : interleaveBySource(out);
   }, [base, region, category, source, mode, level, levels, sort, showSaved, activeQuery, matchEnabled, matches]);
 
+  // Free accounts in the paid version see the first few results; the rest are
+  // counted but locked. (Subscribers and the free version see everything.)
+  const capped = member.locked && !showSaved;
+  const listed = useMemo(() => (capped ? visible.slice(0, FREE_RESULTS) : visible), [visible, capped]);
+  const lockedCount = visible.length - listed.length;
+
   const selected = useMemo(
-    () => visible.find((j) => j.id === selectedId) ?? visible[0] ?? null,
-    [visible, selectedId]
+    () => listed.find((j) => j.id === selectedId) ?? listed[0] ?? null,
+    [listed, selectedId]
   );
 
   // Infinite scroll: render one batch, grow as the sentinel scrolls into view.
@@ -255,7 +281,7 @@ function Inner() {
     const root = listRef.current;
     const sentinel = sentinelRef.current;
     if (!root || !sentinel) return;
-    const bump = () => setShown((s) => (s < visible.length ? Math.min(s + PAGE_SIZE, visible.length) : s));
+    const bump = () => setShown((s) => (s < listed.length ? Math.min(s + PAGE_SIZE, listed.length) : s));
     const io = new IntersectionObserver(
       (entries) => { if (entries[0].isIntersecting) bump(); },
       { root, rootMargin: "600px" }
@@ -267,7 +293,7 @@ function Inner() {
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => { io.disconnect(); root.removeEventListener("scroll", onScroll); };
-  }, [visible.length, shown]);
+  }, [listed.length, shown]);
 
   const hasFailures = statuses.some((s) => s.state === "failed");
   const allFailed = statuses.length > 0 && statuses.every((s) => s.state === "failed");
@@ -276,7 +302,7 @@ function Inner() {
 
   const selectJob = (id: string) => {
     setSelectedId(id); setSheetOpen(true);
-    const j = visible.find((x) => x.id === id);
+    const j = listed.find((x) => x.id === id);
     if (j) void track("job_open", { title: j.title.slice(0, 80), company: j.company.slice(0, 60), source: j.source });
   };
 
@@ -299,12 +325,12 @@ function Inner() {
       const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
       if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("scout-what")?.focus(); return; }
       if (typing) return;
-      if (visible.length === 0) return;
-      const i = Math.max(0, visible.findIndex((j) => j.id === selected?.id));
+      if (listed.length === 0) return;
+      const i = Math.max(0, listed.findIndex((j) => j.id === selected?.id));
       if (e.key === "j" || e.key === "ArrowDown") {
-        e.preventDefault(); setSelectedId(visible[Math.min(i + 1, visible.length - 1)].id);
+        e.preventDefault(); setSelectedId(listed[Math.min(i + 1, listed.length - 1)].id);
       } else if (e.key === "k" || e.key === "ArrowUp") {
-        e.preventDefault(); setSelectedId(visible[Math.max(i - 1, 0)].id);
+        e.preventDefault(); setSelectedId(listed[Math.max(i - 1, 0)].id);
       } else if (e.key === "Enter" && selected) {
         if (user) window.open(selected.apply_link, "_blank", "noopener");
         else setSignInOpen(true);
@@ -314,7 +340,7 @@ function Inner() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [visible, selected, toggle, user]);
+  }, [listed, selected, toggle, user]);
 
   const activeChips: Array<{ label: string; clear: () => void }> = [];
   if (mode !== "All") activeChips.push({ label: mode, clear: () => setMode("All") });
@@ -341,7 +367,7 @@ function Inner() {
             <Hero
               what={what} where={where} setWhat={setWhat} setWhere={setWhere}
               onSubmit={() => doSearch(what)} loading={loading && !collecting}
-              onExample={onExample} sourcesCount={SOURCE_NAMES.length}
+              onExample={onExample} sourcesCount={sourceNames.length} ph={member.isPH}
             />
           </div>
         ) : (
@@ -361,6 +387,13 @@ function Inner() {
             <h1 className="text-[18px] font-extrabold tracking-[-0.02em] text-ink">{t("home.savedRoles")}</h1>
             <span className="text-[13px] text-muted">{saved.length} {t("home.rolesWord")}</span>
           </div>
+        </div>
+      )}
+
+      {/* Free plan allowance (paid version, signed in, not subscribed) */}
+      {member.locked && user && member.searchesLeft !== null && !showSaved && (
+        <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6">
+          <FreePlanBar left={member.searchesLeft} limit={FREE_SEARCHES_PER_DAY} />
         </div>
       )}
 
@@ -429,7 +462,7 @@ function Inner() {
               </label>
             </div>
 
-            {user && !profileComplete && !showSaved && (
+            {user && !profileComplete && !showSaved && !member.locked && (
               <Link
                 href="/profile"
                 className="focus-ring mb-3 flex items-center gap-2 rounded-xl border border-brand/25 bg-brand-soft px-4 py-3 text-[13px] font-semibold text-brand-ink transition-colors hover:bg-brand/10"
@@ -490,22 +523,24 @@ function Inner() {
                   </div>
                 )}
 
-                {visible.slice(0, shown).map((j) => (
+                {listed.slice(0, shown).map((j) => (
                   <JobCard
                     key={j.id} job={j} active={selected?.id === j.id} saved={isSaved(j.id)}
-                    onSelect={() => selectJob(j.id)} onToggleSave={() => toggle(j)} showSave={!!user}
+                    onSelect={() => selectJob(j.id)} onToggleSave={() => toggle(j)} showSave={!!user && !member.locked}
                     match={matches.get(j.id)}
                   />
                 ))}
 
-                {shown < visible.length && (
+                {lockedCount > 0 && <LockedResults count={lockedCount} />}
+
+                {shown < listed.length && (
                   <div ref={sentinelRef} className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-faint">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-faint" />
                     {t("home.loadingMore")}
                   </div>
                 )}
 
-                {collecting && visible.length > 0 && (
+                {collecting && visible.length > 0 && lockedCount === 0 && (
                   <div className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-muted">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />
                     {t("home.scanning")}
@@ -521,7 +556,7 @@ function Inner() {
                   <JobDetail
                     job={selected}
                     saved={user && selected ? isSaved(selected.id) : false}
-                    onToggleSave={() => { if (!user) return setSignInOpen(true); if (selected) toggle(selected); }}
+                    onToggleSave={() => { if (!user) return setSignInOpen(true); if (member.locked) { window.location.href = "/upgrade"; return; } if (selected) toggle(selected); }}
                     match={user && selected ? matches.get(selected.id) : undefined}
                   />
                 )}
@@ -545,7 +580,7 @@ function Inner() {
       </main>
       )}
 
-      <Footer />
+      <Footer sources={sourceNames} ph={member.isPH} />
 
       {/* Mobile detail sheet */}
       {sheetOpen && selected && (
@@ -555,7 +590,7 @@ function Inner() {
             <JobDetail
               job={selected}
               saved={user ? isSaved(selected.id) : false}
-              onToggleSave={() => { if (!user) { setSheetOpen(false); setSignInOpen(true); return; } toggle(selected); }}
+              onToggleSave={() => { if (!user) { setSheetOpen(false); setSignInOpen(true); return; } if (member.locked) { window.location.href = "/upgrade"; return; } toggle(selected); }}
               onBack={() => setSheetOpen(false)}
               match={user ? matches.get(selected.id) : undefined}
             />
@@ -590,7 +625,7 @@ function DeveloperMark() {
   );
 }
 
-function Footer() {
+function Footer({ sources, ph }: { sources: readonly string[]; ph: boolean }) {
   return (
     <footer className="themed mt-8 border-t border-line bg-surface">
       <div className="mx-auto max-w-[1600px] px-4 py-7 sm:px-6">
@@ -599,20 +634,21 @@ function Footer() {
             <LogoMark size={26} />
             <div className="leading-tight">
               <div className="text-[14px] font-extrabold tracking-[-0.03em] text-ink">Sandhan <span className="font-bengali ml-0.5 text-[12.5px] font-medium tracking-normal text-muted">সন্ধান</span></div>
-              <div className="text-[11.5px] text-muted">The search, done for you — Bangladesh &amp; worldwide.</div>
+              <div className="text-[11.5px] text-muted">{ph ? "The search, done for you — remote & worldwide." : "The search, done for you — Bangladesh & worldwide."}</div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted sm:ml-auto">
-            <Link href="/circulars" className="transition-colors hover:text-ink">Circulars</Link>
+            <Link href="/circulars" className="bd-only transition-colors hover:text-ink">Circulars</Link>
+            <Link href="/upgrade" className="ph-only transition-colors hover:text-ink">Plans</Link>
             <Link href="/privacy" className="transition-colors hover:text-ink">Privacy</Link>
             <Link href="/terms" className="transition-colors hover:text-ink">Terms</Link>
             <DeveloperMark />
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3 text-[11px] text-faint">
-          <span className="font-medium text-muted">{SOURCE_NAMES.length} sources:</span>
-          {SOURCE_NAMES.map((s, i) => (
-            <span key={s}>{s}{i < SOURCE_NAMES.length - 1 ? " ·" : ""}</span>
+          <span className="font-medium text-muted">{sources.length} sources:</span>
+          {sources.map((s, i) => (
+            <span key={s}>{s}{i < sources.length - 1 ? " ·" : ""}</span>
           ))}
         </div>
         <div className="mt-3 border-t border-line pt-3 text-[11px] leading-5 text-faint">

@@ -93,3 +93,8 @@ a { color: inherit; }
   }
   .skeleton::after { animation: none; }
 }
+
+/* Version-specific UI: the free Bangladesh version vs the paid Philippines one.
+   <html data-region> is set before first paint (see app/layout.tsx). */
+html[data-region="ph"] .bd-only { display: none !important; }
+html:not([data-region="ph"]) .ph-only { display: none !important; }

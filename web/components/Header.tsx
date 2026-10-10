@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import { useT } from "../lib/i18n";
+import { useMembership } from "../lib/membership";
 import { Logo } from "./Logo";
 import { LangToggle } from "./LangToggle";
 import { Dock } from "./Dock";
@@ -37,6 +38,7 @@ export function Header({
 }) {
   const { user, signOut } = useAuth();
   const { t } = useT();
+  const { isPH } = useMembership();
   const [menuOpen, setMenuOpen] = useState(false);
   const [newCirculars, setNewCirculars] = useState(0);
   const close = () => setMenuOpen(false);
@@ -81,12 +83,12 @@ export function Header({
         {/* Centered nav (desktop) */}
         <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block" aria-label="Primary">
           <Dock
-            items={[
+            items={([
               { key: "find", label: t("nav.find"), icon: <SearchIcon size={17} />, onClick: onShowSearch, active: !showSaved },
               { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", badge: <CircularBadge /> },
               { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv" },
               { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about" }
-            ]}
+            ]).filter((i) => !(isPH && i.key === "circ"))}
           />
         </nav>
 

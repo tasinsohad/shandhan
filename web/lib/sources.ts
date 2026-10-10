@@ -19,6 +19,11 @@ export const SOURCE_NAMES = [
   "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring"
 ] as const;
 
+/** Boards that only carry Bangladesh jobs. */
+export const BD_SOURCE_NAMES: readonly string[] = ["bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs"];
+/** International + remote boards: what the Philippines version searches. */
+export const INTL_SOURCE_NAMES: string[] = SOURCE_NAMES.filter((n) => !BD_SOURCE_NAMES.includes(n));
+
 function decodeEntities(s: string): string {
   return s
     .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => {
@@ -1179,9 +1184,12 @@ async function eachLimit<T>(items: T[], limit: number, fn: (t: T) => Promise<voi
 export async function searchJobsProgressive(
   query: string,
   onUpdate: (u: ProgressUpdate) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  only?: readonly string[]
 ): Promise<ProgressUpdate> {
-  const statuses: SourceStatus[] = FETCHERS.map((f) => ({ name: f.name, state: "loading", count: 0 }));
+  const fetchers = only ? FETCHERS.filter((f) => only.includes(f.name)) : FETCHERS;
+  const uses = (name: string) => fetchers.some((f) => f.name === name);
+  const statuses: SourceStatus[] = fetchers.map((f) => ({ name: f.name, state: "loading", count: 0 }));
   const collected: Job[] = [];
 
   const emit = (done: boolean, background: boolean) => {
@@ -1217,7 +1225,7 @@ export async function searchJobsProgressive(
 
   // ---- Pass 1 ----
   await Promise.all(
-    FETCHERS.map(async (f) => {
+    fetchers.map(async (f) => {
       if (signal?.aborted) return;
       try {
         const found = await f.fn(query, signal);
@@ -1237,7 +1245,7 @@ export async function searchJobsProgressive(
 
   // 2a. bdjobs: extra seeds + deeper pages per seed
   const pass1Seeds = new Set(query.trim() ? [query.trim()] : BD_SEEDS_FIRST);
-  const bgSeeds = query.trim() ? [...BD_SEEDS_FIRST, ...BD_SEEDS_EXTRA] : BD_SEEDS_EXTRA;
+  const bgSeeds = !uses("bdjobs") ? [] : query.trim() ? [...BD_SEEDS_FIRST, ...BD_SEEDS_EXTRA] : BD_SEEDS_EXTRA;
   const seenBD = new Set<string>();
   for (const j of collected) {
     const m = /^bdjobs-(.+)$/.exec(j.id);
@@ -1264,7 +1272,7 @@ export async function searchJobsProgressive(
   }, signal);
 
   // 2b. The Muse: a few more pages
-  for (let p = 7; p <= 22 && !signal?.aborted && collected.length < MAX_JOBS; p++) {
+  for (let p = 7; uses("The Muse") && p <= 22 && !signal?.aborted && collected.length < MAX_JOBS; p++) {
     try {
       const items = await fetchMusePage(p, signal);
       const kept = applyQueryFilter(
@@ -1279,7 +1287,7 @@ export async function searchJobsProgressive(
   }
 
   // 2c. Jobicy: follow cursor pages
-  let cursor = jobicyCursor;
+  let cursor = uses("Jobicy") ? jobicyCursor : null;
   for (let page = 0; page < 8 && cursor && !signal?.aborted; page++) {
     try {
       const res = await fetchJobicyPage(cursor, signal);
@@ -1296,7 +1304,7 @@ export async function searchJobsProgressive(
   }
 
   // 2d. Himalayas: follow cursor pages
-  let hcursor = himalayasCursor;
+  let hcursor = uses("Himalayas") ? himalayasCursor : null;
   for (let page = 0; page < 6 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
     try {
       const res = await fetchHimalayasPage(hcursor, signal);

@@ -1,0 +1,82 @@
+"use client";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useAuth } from "./auth";
+import { useT } from "./i18n";
+import { supabase } from "./supabase";
+import { readRegionCookie, type Region } from "./region";
+
+// Which version of Sandhan this visitor gets (free Bangladesh / paid
+// Philippines) and, in the paid version, what their plan allows.
+type Membership = {
+  region: Region;
+  ready: boolean;              // false until the version is known for sure
+  isPH: boolean;
+  subscribed: boolean;
+  /** Paid version without a subscription: results are capped and extras are locked. */
+  locked: boolean;
+  expiresAt: string | null;
+  searchesLeft: number | null; // null = unlimited
+  pendingRequest: boolean;
+  refresh: () => Promise<void>;
+  setSearchesLeft: (n: number | null) => void;
+};
+
+const Ctx = createContext<Membership>({
+  region: "bd", ready: false, isPH: false, subscribed: false, locked: false, expiresAt: null,
+  searchesLeft: null, pendingRequest: false, refresh: async () => {}, setSearchesLeft: () => {}
+});
+
+export async function authHeader(): Promise<Record<string, string>> {
+  if (!supabase) return {};
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export function MembershipProvider({ children }: { children: React.ReactNode }) {
+  const { user, ready: authReady } = useAuth();
+  const [region, setRegion] = useState<Region>("bd");
+  const [ready, setReady] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [searchesLeft, setSearchesLeft] = useState<number | null>(null);
+  const [pendingRequest, setPendingRequest] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const fallback = readRegionCookie();
+    if (!user) {
+      setRegion(fallback); setSubscribed(false); setExpiresAt(null); setSearchesLeft(null); setPendingRequest(false); setReady(true);
+      return;
+    }
+    try {
+      const res = await fetch("/api/me", { headers: await authHeader(), cache: "no-store" });
+      const j = await res.json();
+      if (!res.ok) throw new Error();
+      setRegion(j.region === "ph" ? "ph" : "bd");
+      setSubscribed(!!j.subscribed); setExpiresAt(j.expiresAt ?? null);
+      setSearchesLeft(typeof j.searchesLeft === "number" ? j.searchesLeft : null);
+      setPendingRequest(!!j.pendingRequest);
+    } catch {
+      setRegion(fallback);
+    }
+    setReady(true);
+  }, [user]);
+
+  useEffect(() => { if (authReady) void refresh(); }, [authReady, refresh]);
+
+  // Keep the page-level marker in step with the account (it starts from the
+  // location cookie, but a saved account version wins).
+  useEffect(() => { if (ready) document.documentElement.dataset.region = region; }, [region, ready]);
+
+  const isPH = region === "ph";
+  // The paid version is English-only (the language switch is hidden there).
+  const { lang, setLang } = useT();
+  useEffect(() => { if (ready && isPH && lang !== "en") setLang("en"); }, [ready, isPH, lang, setLang]);
+  return (
+    <Ctx.Provider value={{ region, ready, isPH, subscribed, locked: isPH && !subscribed, expiresAt, searchesLeft, pendingRequest, refresh, setSearchesLeft }}>
+      {children}
+    </Ctx.Provider>
+  );
+}
+
+export const useMembership = () => useContext(Ctx);

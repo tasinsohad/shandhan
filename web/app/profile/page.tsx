@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useMembership } from "../../lib/membership";
 import { useAuth } from "../../lib/auth";
 import {
   useProfile, EMPTY_PROFILE, EXP_LEVELS, PROFILE_CATEGORIES, PROFILE_REGIONS, PROFILE_WORKMODES,
@@ -98,6 +99,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const { t } = useT();
   const { user, signOut } = useAuth();
+  const member = useMembership();
   const { profile, save, loaded } = useProfile();
   const { saved } = useSavedJobs();
   const [form, setForm] = useState<Profile>(EMPTY_PROFILE);
@@ -221,7 +223,11 @@ export default function ProfilePage() {
           </Section>
 
           <Section title={t("alerts.title")} desc={t("alerts.desc")}>
-            {user ? (
+            {member.locked ? (
+              <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-[13px] text-muted">
+                Email alerts are part of the subscription. <a href="/upgrade" className="font-semibold text-brand-ink hover:underline">See plans</a>
+              </p>
+            ) : user ? (
               <button
                 type="button"
                 role="switch"

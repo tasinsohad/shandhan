@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
+import { useMembership } from "../lib/membership";
 import { Logo } from "./Logo";
 import { LangToggle } from "./LangToggle";
 import { Dock } from "./Dock";
@@ -19,6 +20,7 @@ export function PageHeader() {
   const path = usePathname();
   const { user, signOut } = useAuth();
   const { t } = useT();
+  const { isPH } = useMembership();
   const [menuOpen, setMenuOpen] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -37,7 +39,7 @@ export function PageHeader() {
     { href: "/circulars", label: t("nav.circulars"), icon: BriefcaseIcon },
     { href: "/cv", label: t("nav.cv"), icon: FileTextIcon },
     { href: "/about", label: t("nav.about"), icon: InfoIcon }
-  ];
+  ].filter((n) => !(isPH && n.href === "/circulars"));
   const row = (on: boolean) =>
     `focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left text-[15px] transition-colors ${
       on ? "bg-surface-2 font-semibold text-ink" : "font-medium text-ink hover:bg-surface-2"

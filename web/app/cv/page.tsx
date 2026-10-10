@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth";
+import { useMembership } from "../../lib/membership";
+import { UpgradeGate } from "../../components/UpgradeGate";
 import { useProfile } from "../../lib/profile";
 import { supabase } from "../../lib/supabase";
 import {
@@ -117,6 +119,7 @@ function completeness(cv: CV): { pct: number; next: string | null } {
 
 export default function CVPage() {
   const { user, ready } = useAuth();
+  const member = useMembership();
   const { profile } = useProfile();
   const { cv, save, loaded } = useCV();
   const [form, setForm] = useState<CV | null>(null);
@@ -150,7 +153,16 @@ export default function CVPage() {
       <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-muted"><SpinnerIcon size={16} className="animate-spin" /> Loading…</div>
     </div>
   );
-  if (!ready) return LoadingShell;
+  if (!ready || (user && !member.ready)) return LoadingShell;
+
+  if (user && member.locked) {
+    return (
+      <div className="flex min-h-screen flex-col bg-bg">
+        <PageHeader />
+        <UpgradeGate title="The CV builder is part of the subscription" body="Build an ATS-friendly CV from 8 templates, get AI writing help, and download it as a PDF. Available on any paid plan." />
+      </div>
+    );
+  }
 
   if (!user) {
     return (

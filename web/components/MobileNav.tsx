@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useT } from "../lib/i18n";
+import { useMembership } from "../lib/membership";
 import { Dock } from "./Dock";
 import { SearchIcon, BriefcaseIcon, FileTextIcon, InfoIcon } from "./icons";
 
@@ -10,6 +11,7 @@ import { SearchIcon, BriefcaseIcon, FileTextIcon, InfoIcon } from "./icons";
 export function MobileNav({ onFind, findActive, circularsBadge }: { onFind?: () => void; findActive?: boolean; circularsBadge?: React.ReactNode }) {
   const path = usePathname();
   const { t } = useT();
+  const { isPH } = useMembership();
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
@@ -20,14 +22,14 @@ export function MobileNav({ onFind, findActive, circularsBadge }: { onFind?: () 
       <div className="pointer-events-auto w-full max-w-md rounded-[22px] border border-line bg-surface/95 p-1.5 shadow-pop backdrop-blur">
         <Dock
           fill
-          items={[
+          items={([
             onFind
               ? { key: "find", label: t("nav.find"), icon: <SearchIcon size={18} />, onClick: onFind, active: findActive ?? active("/") }
               : { key: "find", label: t("nav.find"), icon: <SearchIcon size={18} />, href: "/", active: active("/") },
             { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={18} />, href: "/circulars", active: active("/circulars"), badge: circularsBadge },
             { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={18} />, href: "/cv", active: active("/cv") },
             { key: "about", label: t("nav.about"), icon: <InfoIcon size={18} />, href: "/about", active: active("/about") }
-          ]}
+          ]).filter((i) => !(isPH && i.key === "circ"))}
         />
       </div>
     </nav>

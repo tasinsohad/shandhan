@@ -13,7 +13,7 @@ export async function GET() {
     return Response.json({ ok: false, error: "Supabase not configured" }, { status: 500 });
   }
   try {
-    const sb = createClient(url, anon, { auth: { persistSession: false } });
+    const sb = createClient(url, anon, { auth: { persistSession: false }, global: { fetch: (i: any, o: any) => fetch(i, { ...o, cache: "no-store" }) } });
     const { count, error } = await sb.from("circulars").select("id", { count: "exact", head: true });
     if (error) throw error;
     return Response.json({ ok: true, ts: new Date().toISOString(), circulars: count ?? 0 });

@@ -17,7 +17,7 @@ export function LangToggle({ className = "" }: { className?: string }) {
     </button>
   );
   return (
-    <div className={`inline-flex items-center rounded-full border border-line bg-surface p-0.5 ${className}`}>
+    <div className={`bd-only inline-flex items-center rounded-full border border-line bg-surface p-0.5 ${className}`}>
       {opt("en", "EN")}
       {opt("bn", "বাংলা")}
     </div>

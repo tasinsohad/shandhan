@@ -4,6 +4,7 @@ import { useAuth } from "../../lib/auth";
 import { LogoMark } from "../../components/Logo";
 import { AdminAI } from "../../components/AdminAI";
 import { AdminOverview } from "../../components/admin/AdminOverview";
+import { AdminSubscriptions } from "../../components/admin/AdminSubscriptions";
 import { AdminUsers } from "../../components/admin/AdminUsers";
 import { AdminActivity } from "../../components/admin/AdminActivity";
 import { adminFetch, Breakdown, Card, Stat, type Insights } from "../../components/admin/shared";
@@ -19,6 +20,7 @@ type Metrics = {
 const TABS = [
   { key: "overview", label: "Overview" },
   { key: "users", label: "Users" },
+  { key: "subscriptions", label: "Subscriptions" },
   { key: "activity", label: "Activity" },
   { key: "circulars", label: "Circulars" },
   { key: "email", label: "Email" },
@@ -205,6 +207,8 @@ export default function AdminPage() {
             {tab === "overview" && <AdminOverview stats={insights?.stats ?? null} live={insights?.live ?? null} refreshedAt={refreshedAt} counts={metrics.counts} emailOptedIn={metrics.email.optedIn} />}
 
             {tab === "users" && <AdminUsers />}
+
+            {tab === "subscriptions" && <AdminSubscriptions />}
 
             {tab === "activity" && <AdminActivity insights={insights} />}
 

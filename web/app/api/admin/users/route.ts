@@ -11,12 +11,15 @@ export async function GET(req: Request) {
 
   const db = adminDb();
   try {
-    const [users, profs, saved, cvs, evs] = await Promise.all([
+    const [users, profs, saved, cvs, evs, members, subs] = await Promise.all([
       db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       db.from("profiles").select("user_id, data").limit(5000),
       db.from("saved_jobs").select("user_id").limit(20000),
       db.from("cvs").select("user_id").limit(5000),
-      db.rpc("admin_user_activity")   // aggregated in SQL: fetching rows would cap at the API row limit
+      db.rpc("admin_user_activity"),
+      db.from("members").select("user_id, region").limit(5000),
+      db.from("subscriptions").select("user_id, expires_at").limit(5000)
+        // aggregated in SQL: fetching rows would cap at the API row limit
     ]);
     if (users.error) throw new Error(users.error.message);
 
@@ -31,6 +34,11 @@ export async function GET(req: Request) {
       if (e.last_active) lastActive.set(e.user_id, e.last_active);
       events30.set(e.user_id, Number(e.events) || 0);
     }
+
+    const regionOf = new Map<string, string>();
+    for (const m of (members.data ?? []) as any[]) regionOf.set(m.user_id, m.region);
+    const subUntil = new Map<string, string>();
+    for (const s of (subs.data ?? []) as any[]) subUntil.set(s.user_id, s.expires_at);
 
     const now = Date.now();
     const list = (users.data?.users ?? []).map((u: any) => {
@@ -50,7 +58,10 @@ export async function GET(req: Request) {
         saved: savedCount.get(u.id) ?? 0,
         has_cv: hasCv.has(u.id),
         last_active: lastActive.get(u.id) ?? null,
-        events: events30.get(u.id) ?? 0
+        events: events30.get(u.id) ?? 0,
+        region: regionOf.get(u.id) === "ph" ? "ph" : "bd",
+        sub_expires: subUntil.get(u.id) ?? null,
+        subscribed: subUntil.has(u.id) && new Date(subUntil.get(u.id) as string).getTime() > now
       };
     });
     list.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
