@@ -7,6 +7,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { useT } from "../../lib/i18n";
 import { track } from "../../lib/track";
 import { useMembership } from "../../lib/membership";
+import { UpgradeGate } from "../../components/UpgradeGate";
 import { ExternalIcon, MapPinIcon, AlertIcon } from "../../components/icons";
 
 type Row = {
@@ -69,7 +70,7 @@ function TypeBadge({ type }: { type: CircularType }) {
 
 export default function CircularsPage() {
   const { t } = useT();
-  const { isPH } = useMembership();
+  const { isPH, locked, ready: memberReady, region: siteRegion } = useMembership();
   const [filter, setFilter] = useState<"all" | CircularType>("all");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +87,8 @@ export default function CircularsPage() {
       .select("*")
       .order("published_at", { ascending: false, nullsFirst: false })
       .order("first_seen_at", { ascending: false })
-      .range(from, from + PAGE - 1);
+      .range(from, from + PAGE - 1)
+      .eq("region", siteRegion);
     if (filter !== "all") q = q.eq("type", filter);
     const { data, error } = await q;
     if (error) { setError(error.message); setLoading(false); return; }
@@ -94,10 +96,10 @@ export default function CircularsPage() {
     setRows((prev) => (reset ? batch : [...prev, ...batch]));
     setDone(batch.length < PAGE);
     setLoading(false);
-  }, [filter, rows.length]);
+  }, [filter, rows.length, siteRegion]);
 
   // reload from scratch when the filter changes
-  useEffect(() => { setRows([]); setDone(false); load(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [filter]);
+  useEffect(() => { if (!memberReady) return; setRows([]); setDone(false); load(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [filter, memberReady, siteRegion]);
 
   // count what's new since the last visit, then mark this visit as "seen"
   useEffect(() => {
@@ -106,20 +108,16 @@ export default function CircularsPage() {
     if (!supabase || !prev) return;
     const client = supabase;
     (async () => {
-      const { count } = await client.from("circulars").select("id", { count: "exact", head: true }).gt("first_seen_at", new Date(prev).toISOString());
+      const { count } = await client.from("circulars").select("id", { count: "exact", head: true }).eq("region", siteRegion).gt("first_seen_at", new Date(prev).toISOString());
       setNewSince(count ?? 0);
     })();
   }, []);
 
-  if (isPH) {
+  if (isPH && locked) {
     return (
       <div className="flex min-h-screen flex-col bg-bg">
         <PageHeader />
-        <main className="mx-auto max-w-[520px] flex-1 px-4 py-16 text-center">
-          <h1 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink">Circulars aren’t available here yet</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted">Job circulars for the Philippines are on the way. In the meantime, search remote and international jobs.</p>
-          <Link href="/" className="focus-ring mt-5 inline-flex rounded-xl bg-brand px-5 py-2.5 text-[14px] font-semibold text-brand-contrast hover:bg-brand-hover">Search jobs</Link>
-        </main>
+        <UpgradeGate title="Job circulars are part of the subscription" body="See openings from Philippine employers with their application deadlines, updated daily. Available on any paid plan." />
       </div>
     );
   }
@@ -129,9 +127,9 @@ export default function CircularsPage() {
       <PageHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-7 sm:px-6 sm:py-9">
-        <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">{t("circ.title")}</h1>
+        <h1 className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">{isPH ? "Job circulars — Philippines" : t("circ.title")}</h1>
         <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed text-muted">
-          {t("circ.intro")}
+          {isPH ? "Openings from Philippine employers with their application deadlines, updated daily. Tap any one to open the original posting and apply." : t("circ.intro")}
         </p>
 
         {newSince > 0 && (

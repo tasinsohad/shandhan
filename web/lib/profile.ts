@@ -36,7 +36,7 @@ export const PROFILE_CATEGORIES = [
   "Software Engineering", "AI & Automation", "Data & Analytics", "DevOps & Cloud", "Design",
   "Product", "Marketing", "Sales", "Customer Support", "Operations & HR", "Finance & Legal", "General"
 ];
-export const PROFILE_REGIONS = ["Bangladesh", "USA", "Canada", "EU", "Australia", "Remote", "Other"];
+export const PROFILE_REGIONS = ["Bangladesh", "Philippines", "USA", "Canada", "EU", "Australia", "Remote", "Other"];
 export const PROFILE_WORKMODES: WorkMode[] = ["Remote", "Hybrid", "Onsite"];
 
 /** A profile is "complete" enough to compute matches once it has some skills. */

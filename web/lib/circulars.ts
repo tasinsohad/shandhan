@@ -14,6 +14,7 @@ export const CIRCULAR_TYPE_LABELS: Record<CircularType, string> = {
 };
 
 export type Circular = {
+  region: "bd" | "ph";          // which version of the site it belongs to
   source: string;
   source_ref: string;
   title: string;
@@ -122,6 +123,7 @@ function mapWpToCircular(p: WPPost): Circular {
   const text = `${title} ${terms.join(" ")} ${excerpt}`;
   const img = p._embedded?.["wp:featuredmedia"]?.[0]?.source_url || p.jetpack_featured_media_url || null;
   return {
+    region: "bd",
     source: "BD Jobs Careers",
     source_ref: String(p.id),
     title,
@@ -195,6 +197,7 @@ function mapBdjobsCircular(j: BDJobsItem): Circular {
   const text = `${j.jobTitle ?? ""} ${j.companyName ?? ""} ${clean(j.jobContext ?? "")}`;
   const loc = j.location ? (bdCity(j.location) || j.location.split(/[,·]/)[0].trim().slice(0, 40)) : null;
   return {
+    region: "bd",
     source: "bdjobs",
     source_ref: String(j.Jobid),
     title: cleanTitle(j.jobTitle ?? "") || "Job circular",
@@ -255,7 +258,8 @@ async function fetchSkillJobsCirculars(signal?: AbortSignal): Promise<Circular[]
     const company = j.company_info?.name || j.company_name || null;
     const text = `${j.title} ${company ?? ""} ${j.level ?? ""} ${j.type ?? ""}`;
     return {
-      source: "Skill Jobs",
+      region: "bd",
+    source: "Skill Jobs",
       source_ref: String(j.id),
       title: cleanTitle(j.title) || "Job circular",
       organization: company ? cleanTitle(company) : null,
@@ -271,13 +275,67 @@ async function fetchSkillJobsCirculars(signal?: AbortSignal): Promise<Circular[]
   });
 }
 
+/* ---------------- Philippines: Kalibrr (roles with an application deadline) ---------------- */
+type KalibrrCircular = {
+  id: number; name: string; slug?: string; function?: string; tenure?: string;
+  activation_date?: string; application_end_date?: string; description?: string;
+  company?: { code?: string; name?: string; logo_small?: string; industry?: string };
+  company_name?: string;
+  google_location?: { address_components?: { city?: string; region?: string; country?: string } };
+};
+
+function classifyPH(text: string): CircularType {
+  const t = ` ${text.toLowerCase()} `;
+  if (/\b(armed forces|\bafp\b|philippine (army|navy|air force)|coast guard|\bpnp\b|police)\b/.test(t)) return "defense";
+  if (/\b(bank|banking|bancorp|savings|lending|microfinance|financial services)\b/.test(t)) return "bank";
+  if (/\b(ngo|non-?profit|foundation|charity|humanitarian|unicef|undp|world vision|save the children|red cross)\b/.test(t)) return "ngo";
+  if (/\b(teacher|instructor|lecturer|professor|school|college|university|academy|education and training)\b/.test(t)) return "teacher";
+  if (/\b(government|department of|bureau of|commission|authority|city of|municipality|provincial|\blgu\b|civil service)\b/.test(t)) return "govt";
+  return "company";
+}
+
+async function fetchKalibrrCirculars(signal?: AbortSignal): Promise<Circular[]> {
+  const out: Circular[] = [];
+  for (let offset = 0; offset < 400; offset += 100) {
+    const res = await fetch(`https://www.kalibrr.com/kjs/job_board/search?limit=100&offset=${offset}&country=Philippines&sort=Freshness`, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; Sandhan/1.0; +https://www.sandhan.xyz)", Accept: "application/json" },
+      cache: "no-store", signal
+    });
+    if (!res.ok) { if (offset === 0) throw new Error(`Kalibrr HTTP ${res.status}`); break; }
+    const jobs = ((await res.json())?.jobs ?? []) as KalibrrCircular[];
+    for (const j of jobs) {
+      const deadline = dateOnlyOrNull(j.application_end_date);
+      if (!j?.id || !j.name || !deadline) continue; // a circular needs a closing date
+      const org = j.company?.name || j.company_name || null;
+      const a = j.google_location?.address_components ?? {};
+      out.push({
+        region: "ph",
+        source: "Kalibrr",
+        source_ref: String(j.id),
+        title: cleanTitle(j.name),
+        organization: org,
+        type: classifyPH(`${j.name} ${org ?? ""} ${j.company?.industry ?? ""} ${j.function ?? ""}`),
+        location: [a.city, a.region && a.region !== a.city ? a.region : ""].filter(Boolean).join(", ") || "Philippines",
+        deadline,
+        published_at: isoOrNull(j.activation_date),
+        apply_link: `https://www.kalibrr.com/c/${j.company?.code ?? "company"}/jobs/${j.id}/${j.slug ?? ""}`,
+        image_url: httpsUrlOrNull(j.company?.logo_small),
+        excerpt: clean(j.description ?? "", 300) || null
+      });
+    }
+    if (jobs.length < 100) break;
+  }
+  return out;
+}
+
 /** All source adapters for the circular cron. Add more here (JSON-safe only;
  *  no DOMParser — this runs in a Node route, not the browser). */
 export async function collectCirculars(signal?: AbortSignal): Promise<Circular[]> {
   const settled = await Promise.allSettled([
     fetchBDJobsCareersCirculars(3, signal),
     fetchBdjobsCirculars(signal),
-    fetchSkillJobsCirculars(signal)
+    fetchSkillJobsCirculars(signal),
+    fetchKalibrrCirculars(signal)
   ]);
   const out: Circular[] = [];
   const seen = new Set<string>();
@@ -286,6 +344,7 @@ export async function collectCirculars(signal?: AbortSignal): Promise<Circular[]
   for (const s of settled) {
     if (s.status !== "fulfilled") continue;
     for (const c of s.value) {
+      c.region = c.region ?? "bd";
       const key = `${c.source}:${c.source_ref}`;
       if (seen.has(key)) continue;
       // cross-source dedup by title@organization

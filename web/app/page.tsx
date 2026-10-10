@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
-import { searchJobsProgressive, SOURCE_NAMES, INTL_SOURCE_NAMES, type SourceStatus } from "../lib/sources";
+import { searchJobsProgressive, SOURCE_NAMES, BD_VERSION_SOURCES, PH_VERSION_SOURCES, type SourceStatus } from "../lib/sources";
 import type { Job } from "../lib/parse";
 import { queryRelevance } from "../lib/parse";
 import { useSavedJobs } from "../lib/store";
@@ -27,7 +27,7 @@ import { JobListSkeleton, DetailSkeleton } from "../components/Skeletons";
 import { LogoMark } from "../components/Logo";
 import { AlertIcon, BookmarkIcon, SearchIcon, SlidersIcon, XIcon } from "../components/icons";
 
-const REGIONS = ["All", "Bangladesh", "USA", "Canada", "EU", "Australia", "Remote", "Other"];
+const REGIONS = ["All", "Bangladesh", "Philippines", "USA", "Canada", "EU", "Australia", "Remote", "Other"];
 const CATEGORIES = ["All", "Software Engineering", "AI & Automation", "Data & Analytics", "DevOps & Cloud", "Design", "Product", "Marketing", "Sales", "Customer Support", "Operations & HR", "Finance & Legal", "General"];
 const SOURCES = ["All", ...SOURCE_NAMES];
 const LEVELS = ["All", ...JOB_LEVELS];
@@ -116,8 +116,8 @@ function Inner() {
   const { t } = useT();
   const { profile, complete: profileComplete } = useProfile();
   const member = useMembership();
-  // The Philippines version searches international + remote boards only.
-  const sourceNames = member.isPH ? INTL_SOURCE_NAMES : SOURCE_NAMES;
+  // Each version searches the boards of its own country plus the international + remote ones.
+  const sourceNames = member.isPH ? PH_VERSION_SOURCES : BD_VERSION_SOURCES;
   const abortRef = useRef<AbortController | null>(null);
   const [shown, setShown] = useState(PAGE_SIZE);
   const listRef = useRef<HTMLDivElement>(null);
@@ -140,7 +140,7 @@ function Inner() {
         setStatuses(u.statuses);
         if (u.background) { setLoading(false); setCollecting(true); }
         if (u.jobs.length > 0) setSelectedId((prev) => prev ?? u.jobs[0].id);
-      }, ctrl.signal, member.isPH ? INTL_SOURCE_NAMES : undefined);
+      }, ctrl.signal, member.isPH ? PH_VERSION_SOURCES : BD_VERSION_SOURCES);
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") {
         setStatuses([{ name: "Search", state: "failed", count: 0, error: e instanceof Error ? e.message : "Search failed" }]);
@@ -634,11 +634,11 @@ function Footer({ sources, ph }: { sources: readonly string[]; ph: boolean }) {
             <LogoMark size={26} />
             <div className="leading-tight">
               <div className="text-[14px] font-extrabold tracking-[-0.03em] text-ink">Sandhan <span className="font-bengali ml-0.5 text-[12.5px] font-medium tracking-normal text-muted">সন্ধান</span></div>
-              <div className="text-[11.5px] text-muted">{ph ? "The search, done for you — remote & worldwide." : "The search, done for you — Bangladesh & worldwide."}</div>
+              <div className="text-[11.5px] text-muted">{ph ? "The search, done for you — Philippines & worldwide." : "The search, done for you — Bangladesh & worldwide."}</div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted sm:ml-auto">
-            <Link href="/circulars" className="bd-only transition-colors hover:text-ink">Circulars</Link>
+            <Link href="/circulars" className="transition-colors hover:text-ink">Circulars</Link>
             <Link href="/upgrade" className="ph-only transition-colors hover:text-ink">Plans</Link>
             <Link href="/privacy" className="transition-colors hover:text-ink">Privacy</Link>
             <Link href="/terms" className="transition-colors hover:text-ink">Terms</Link>

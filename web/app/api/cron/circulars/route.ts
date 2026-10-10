@@ -29,6 +29,7 @@ async function notifyTelegram(db: SupabaseClient<any>): Promise<number> {
   const { data } = await db
     .from("circulars")
     .select("title, organization, type, deadline, apply_link")
+    .eq("region", "bd")
     .is("notified_at", null)
     .order("published_at", { ascending: false, nullsFirst: false })
     .order("first_seen_at", { ascending: false })

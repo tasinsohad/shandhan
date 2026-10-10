@@ -16,7 +16,9 @@ const ALLOWED_HOSTS = new Set([
   "chakrie.com",
   "www.chakrie.com",
   "myjobs.com.bd",
-  "www.myjobs.com.bd"
+  "www.myjobs.com.bd",
+  // Philippines
+  "www.kalibrr.com"
 ]);
 
 export async function GET(req: Request) {

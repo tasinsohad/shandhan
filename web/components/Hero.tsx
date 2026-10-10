@@ -18,7 +18,7 @@ export function Hero({
         <span className="animate-rise inline-flex items-center gap-2 rounded-full bg-surface-2 px-3.5 py-1.5 text-[13px] font-semibold text-muted">
           <span className="font-bengali text-brand-ink">সন্ধান</span>
           <span className="h-[3px] w-[3px] rounded-full bg-faint/60" aria-hidden />
-          <span>{ph ? "Remote & international jobs" : t("hero.eyebrow")}</span>
+          <span>{ph ? "Philippines, remote & international jobs" : t("hero.eyebrow")}</span>
         </span>
         <h1 className="mt-6 text-balance text-[38px] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[58px]">
           <span className="animate-rise block" style={{ animationDelay: "90ms" }}>{t("hero.title1")}</span>
@@ -26,7 +26,7 @@ export function Hero({
         </h1>
         <p className="animate-rise mx-auto mt-5 max-w-[52ch] text-pretty text-[16px] leading-relaxed text-muted sm:text-[18px]" style={{ animationDelay: "340ms" }}>
           {ph
-            ? `Sandhan searches ${sourcesCount} international and remote job boards at once and puts the newest roles in one list. Create a free account for 3 searches a day, or subscribe for everything.`
+            ? `Sandhan searches ${sourcesCount} job boards at once — Philippine employers plus international and remote roles — and puts the newest in one list. Create a free account for 3 searches a day, or subscribe for everything.`
             : t("hero.subtitle", { count: sourcesCount })}
         </p>
 

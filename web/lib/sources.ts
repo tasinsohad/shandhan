@@ -16,13 +16,17 @@ export type SourceStatus = {
 export const SOURCE_NAMES = [
   "bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
   "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
-  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring"
+  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring", "Kalibrr"
 ] as const;
 
 /** Boards that only carry Bangladesh jobs. */
 export const BD_SOURCE_NAMES: readonly string[] = ["bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs"];
-/** International + remote boards: what the Philippines version searches. */
-export const INTL_SOURCE_NAMES: string[] = SOURCE_NAMES.filter((n) => !BD_SOURCE_NAMES.includes(n));
+/** Boards that only carry Philippines jobs. */
+export const PH_SOURCE_NAMES: readonly string[] = ["Kalibrr"];
+/** What each version of the site searches: its own country's boards plus the
+ *  international + remote ones. */
+export const BD_VERSION_SOURCES: string[] = SOURCE_NAMES.filter((n) => !PH_SOURCE_NAMES.includes(n));
+export const PH_VERSION_SOURCES: string[] = [...PH_SOURCE_NAMES, ...SOURCE_NAMES.filter((n) => !BD_SOURCE_NAMES.includes(n) && !PH_SOURCE_NAMES.includes(n))];
 
 function decodeEntities(s: string): string {
   return s
@@ -345,7 +349,9 @@ const GREENHOUSE: Array<[slug: string, name: string]> = [
   // large tech boards (thousands of roles each)
   ["databricks", "Databricks"], ["datadog", "Datadog"], ["mongodb", "MongoDB"], ["cloudflare", "Cloudflare"],
   ["reddit", "Reddit"], ["elastic", "Elastic"], ["roblox", "Roblox"], ["samsara", "Samsara"],
-  ["sofi", "SoFi"], ["faire", "Faire"]
+  ["sofi", "SoFi"], ["faire", "Faire"],
+  // employers with teams in the Philippines
+  ["xendit", "Xendit"], ["thunes", "Thunes"], ["payoneer", "Payoneer"]
 ];
 
 type GHJob = {
@@ -471,7 +477,9 @@ async function fetchAshby(query: string, signal?: AbortSignal): Promise<Job[]> {
 // Public postings API, CORS `*`. Includes an explicit workplaceType.
 const LEVER: Array<[slug: string, name: string]> = [
   ["palantir", "Palantir"], ["gopuff", "Gopuff"], ["spotify", "Spotify"],
-  ["contentsquare", "Contentsquare"], ["swile", "Swile"], ["alloy", "Alloy"], ["binance", "Binance"]
+  ["contentsquare", "Contentsquare"], ["swile", "Swile"], ["alloy", "Alloy"], ["binance", "Binance"],
+  // employers with teams in the Philippines
+  ["coins", "Coins.ph"], ["ninjavan", "Ninja Van"], ["lalamove", "Lalamove"]
 ];
 
 type LeverJob = {
@@ -1140,6 +1148,66 @@ async function fetchBDJobs(query: string, signal?: AbortSignal, onlySeeds?: stri
   return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
 }
 
+/* ---------------- Kalibrr (Philippines, via proxy) ---------------- */
+type KalibrrJob = {
+  id: number; name: string; slug?: string; function?: string; tenure?: string;
+  activation_date?: string; application_end_date?: string; description?: string;
+  is_work_from_home?: boolean; is_hybrid?: boolean; is_open_to_fresh_grads?: boolean;
+  company?: { code?: string; name?: string; logo_small?: string };
+  company_name?: string;
+  google_location?: { address_components?: { city?: string; region?: string; country?: string } };
+};
+
+export function kalibrrUrl(j: KalibrrJob): string {
+  return `https://www.kalibrr.com/c/${j.company?.code ?? "company"}/jobs/${j.id}/${j.slug ?? ""}`;
+}
+export function kalibrrLocation(j: KalibrrJob): string {
+  const a = j.google_location?.address_components ?? {};
+  return [a.city, a.region && a.region !== a.city ? a.region : "", a.country || "Philippines"].filter(Boolean).join(", ");
+}
+
+function mapKalibrr(j: KalibrrJob): Job {
+  const company = j.company?.name || j.company_name || "Unknown";
+  const loc = kalibrrLocation(j);
+  const body = clean(j.description ?? "", 500);
+  const text = `${j.name} ${company} ${j.function ?? ""} ${body}`;
+  const logo = j.company?.logo_small && j.company.logo_small.startsWith("https://") ? j.company.logo_small : undefined;
+  const lead = [j.tenure, j.function, j.is_open_to_fresh_grads ? "Open to fresh graduates" : ""].filter(Boolean).join(" · ");
+  return {
+    id: `kalibrr-${j.id}`,
+    title: j.name,
+    company,
+    location: loc,
+    region: "Philippines",
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: "Not disclosed",
+    posted: j.activation_date ? timeAgo(j.activation_date) : "Recent",
+    ts: toTs(j.activation_date),
+    workMode: j.is_work_from_home ? "Remote" : j.is_hybrid ? "Hybrid" : "Onsite",
+    source: "Kalibrr",
+    apply_link: kalibrrUrl(j),
+    logo,
+    snippet: `${lead}${lead && body ? ". " : ""}${body}`.trim()
+  } as Job;
+}
+
+async function fetchKalibrrPage(query: string, offset: number, signal?: AbortSignal): Promise<KalibrrJob[]> {
+  const q = query.trim();
+  const url = `https://www.kalibrr.com/kjs/job_board/search?limit=100&offset=${offset}&country=Philippines${q ? `&text=${encodeURIComponent(q)}` : "&sort=Freshness"}`;
+  const res = await fetch(proxied(url), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Kalibrr: HTTP ${res.status}`);
+  const data = await res.json();
+  if (data?.error) throw new Error(`Kalibrr: ${data.error}`);
+  return ((data?.jobs ?? []) as KalibrrJob[]).filter((j) => j && j.id && j.name);
+}
+
+async function fetchKalibrr(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const first = await fetchKalibrrPage(query, 0, signal);
+  const second = first.length === 100 ? await fetchKalibrrPage(query, 100, signal).catch(() => []) : [];
+  return [...first, ...second].map(mapKalibrr).slice(0, 280);
+}
+
 /* ---------------- Progressive runner ---------------- */
 
 const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, signal?: AbortSignal) => Promise<Job[]> }> = [
@@ -1160,7 +1228,8 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
   { name: "Jobicy", fn: fetchJobicy },
   { name: "Himalayas", fn: fetchHimalayas },
   { name: "We Work Remotely", fn: fetchWWR },
-  { name: "HN Hiring", fn: fetchHackerNews }
+  { name: "HN Hiring", fn: fetchHackerNews },
+  { name: "Kalibrr", fn: fetchKalibrr }
 ];
 
 export type ProgressUpdate = { jobs: Job[]; statuses: SourceStatus[]; done: boolean; background: boolean };

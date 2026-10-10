@@ -51,11 +51,11 @@ export function Header({
       let seen = 0;
       try { const s = localStorage.getItem("sandhan-circulars-seen"); seen = s ? Number(s) : 0; } catch {}
       const since = new Date(Number.isFinite(seen) ? seen : 0).toISOString();
-      const { count } = await supabase.from("circulars").select("id", { count: "exact", head: true }).gt("first_seen_at", since);
+      const { count } = await supabase.from("circulars").select("id", { count: "exact", head: true }).eq("region", isPH ? "ph" : "bd").gt("first_seen_at", since);
       if (active) setNewCirculars(count ?? 0);
     })();
     return () => { active = false; };
-  }, []);
+  }, [isPH]);
 
   const CircularBadge = () =>
     newCirculars > 0 ? (
@@ -88,7 +88,7 @@ export function Header({
               { key: "circ", label: t("nav.circulars"), icon: <BriefcaseIcon size={17} />, href: "/circulars", badge: <CircularBadge /> },
               { key: "cv", label: t("nav.cv"), icon: <FileTextIcon size={17} />, href: "/cv" },
               { key: "about", label: t("nav.about"), icon: <InfoIcon size={17} />, href: "/about" }
-            ]).filter((i) => !(isPH && i.key === "circ"))}
+            ])}
           />
         </nav>
 

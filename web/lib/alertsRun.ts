@@ -107,6 +107,7 @@ export async function runCircularAlerts(db: SupabaseClient<any>): Promise<AlertR
   const { data: rows } = await db
     .from("circulars")
     .select("id, title, organization, type, location, deadline, excerpt, apply_link, first_seen_at")
+    .eq("region", "bd")
     .gt("first_seen_at", sinceIso)
     .order("first_seen_at", { ascending: false })
     .limit(400);

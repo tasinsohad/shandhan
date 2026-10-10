@@ -85,6 +85,8 @@ export function detectCategory(text: string): string {
 export function inferRegion(text: string): string {
   if (/(bangladesh|dhaka|chattogram|chittagong|sylhet|khulna|rajshahi|barishal|barisal|rangpur|mymensingh|comilla|cumilla|\bbdt\b|taka|৳)/i.test(text))
     return "Bangladesh";
+  if (/(philippines|metro manila|\bmanila\b|makati|taguig|quezon city|pasig|mandaluyong|para[nñ]aque|muntinlupa|\bcebu\b|davao|\bbgc\b|ortigas|alabang|pampanga|laguna|\bphp\b|₱)/i.test(text))
+    return "Philippines";
   if (/(united states|\bUSA\b|\bu\.s\.|san francisco|new york|austin|seattle|boston|chicago|denver|los angeles|remote · us|us-only)/i.test(text))
     return "USA";
   if (/(canada|toronto|vancouver|montreal|ottawa|calgary|ontario|quebec)/i.test(text)) return "Canada";

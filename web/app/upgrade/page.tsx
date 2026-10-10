@@ -19,6 +19,7 @@ const PERKS = [
   "Unlimited searches, every day",
   "Every result on every search, not just the first 3",
   "Match scores that show which jobs fit your profile",
+  "Job circulars from Philippine employers, with application deadlines",
   "The ATS-friendly CV builder with PDF download",
   "Email alerts when a new job matches you, and saved jobs"
 ];
