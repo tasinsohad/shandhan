@@ -8,7 +8,7 @@ import type { Job } from "../lib/parse";
 import { queryRelevance } from "../lib/parse";
 import { useSavedJobs } from "../lib/store";
 import { useProfile } from "../lib/profile";
-import { matchJob, type MatchResult } from "../lib/match";
+import { matchJob, jobLevel, JOB_LEVELS, type MatchResult } from "../lib/match";
 import { supabase } from "../lib/supabase";
 import { track } from "../lib/track";
 
@@ -27,6 +27,7 @@ import { AlertIcon, BookmarkIcon, SearchIcon, SlidersIcon, XIcon } from "../comp
 const REGIONS = ["All", "Bangladesh", "USA", "Canada", "EU", "Australia", "Remote", "Other"];
 const CATEGORIES = ["All", "Software Engineering", "AI & Automation", "Data & Analytics", "DevOps & Cloud", "Design", "Product", "Marketing", "Sales", "Customer Support", "Operations & HR", "Finance & Legal", "General"];
 const SOURCES = ["All", ...SOURCE_NAMES];
+const LEVELS = ["All", ...JOB_LEVELS];
 const WORKMODES = ["All", "Remote", "Hybrid", "Onsite"];
 const PAGE_SIZE = 40; // how many result cards to render per scroll batch
 
@@ -90,6 +91,7 @@ function Inner() {
   const [category, setCategory] = useState("All");
   const [source, setSource] = useState("All");
   const [mode, setMode] = useState("All");
+  const [level, setLevel] = useState("All");
   const [sort, setSort] = useState<Sort>("relevance");
   const [activeQuery, setActiveQuery] = useState("");
 
@@ -190,24 +192,33 @@ function Inner() {
   const mCategory = (j: Job) => category === "All" || j.category === category;
   const mSource = (j: Job) => source === "All" || j.source === source;
   const mMode = (j: Job) => mode === "All" || j.workMode === mode;
+  // Experience level isn't a field the boards share, so it is read from each listing.
+  const levels = useMemo(() => new Map(base.map((j) => [j.id, jobLevel(j)])), [base]);
+  const mLevel = (j: Job) => level === "All" || levels.get(j.id) === level;
 
   // faceted counts: each facet counted against the OTHER active facets
   const modeCounts = useMemo(() => {
-    const s = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j));
+    const s = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j) && mLevel(j));
     return withAll(countBy(s, "workMode"), s.length);
-  }, [base, region, category, source]);
+  }, [base, region, category, source, level, levels]);
   const regionCounts = useMemo(() => {
-    const s = base.filter((j) => mCategory(j) && mSource(j) && mMode(j));
+    const s = base.filter((j) => mCategory(j) && mSource(j) && mMode(j) && mLevel(j));
     return withAll(countBy(s, "region"), s.length);
-  }, [base, category, source, mode]);
+  }, [base, category, source, mode, level, levels]);
   const categoryCounts = useMemo(() => {
-    const s = base.filter((j) => mRegion(j) && mSource(j) && mMode(j));
+    const s = base.filter((j) => mRegion(j) && mSource(j) && mMode(j) && mLevel(j));
     return withAll(countBy(s, "category"), s.length);
-  }, [base, region, source, mode]);
+  }, [base, region, source, mode, level, levels]);
   const sourceCounts = useMemo(() => {
-    const s = base.filter((j) => mRegion(j) && mCategory(j) && mMode(j));
+    const s = base.filter((j) => mRegion(j) && mCategory(j) && mMode(j) && mLevel(j));
     return withAll(countBy(s, "source"), s.length);
-  }, [base, region, category, mode]);
+  }, [base, region, category, mode, level, levels]);
+  const levelCounts = useMemo(() => {
+    const s = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j) && mMode(j));
+    const c: Record<string, number> = { All: s.length };
+    for (const j of s) { const l = levels.get(j.id); if (l) c[l] = (c[l] ?? 0) + 1; }
+    return c;
+  }, [base, region, category, source, mode, levels]);
 
   // Per-job match scores against the user's profile. Personalization is an
   // account perk: signed-in with a complete profile. Anyone can search/apply.
@@ -219,7 +230,7 @@ function Inner() {
   }, [base, matchEnabled, profile]);
 
   const visible = useMemo(() => {
-    const out = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j) && mMode(j));
+    const out = base.filter((j) => mRegion(j) && mCategory(j) && mSource(j) && mMode(j) && mLevel(j));
     if (sort === "newest") return [...out].sort((a, b) => b.ts - a.ts);
     if (sort === "match" && matchEnabled) {
       return [...out].sort((a, b) => (matches.get(b.id)?.score ?? 0) - (matches.get(a.id)?.score ?? 0) || b.ts - a.ts);
@@ -230,7 +241,7 @@ function Inner() {
     }
     // browse feed: interleave boards for source diversity.
     return showSaved ? out : interleaveBySource(out);
-  }, [base, region, category, source, mode, sort, showSaved, activeQuery, matchEnabled, matches]);
+  }, [base, region, category, source, mode, level, levels, sort, showSaved, activeQuery, matchEnabled, matches]);
 
   const selected = useMemo(
     () => visible.find((j) => j.id === selectedId) ?? visible[0] ?? null,
@@ -239,7 +250,7 @@ function Inner() {
 
   // Infinite scroll: render one batch, grow as the sentinel scrolls into view.
   // Reset to the first batch whenever the result context changes.
-  useEffect(() => { setShown(PAGE_SIZE); }, [activeQuery, region, category, source, mode, sort, showSaved, where]);
+  useEffect(() => { setShown(PAGE_SIZE); }, [activeQuery, region, category, source, mode, level, sort, showSaved, where]);
   useEffect(() => {
     const root = listRef.current;
     const sentinel = sentinelRef.current;
@@ -261,7 +272,7 @@ function Inner() {
   const hasFailures = statuses.some((s) => s.state === "failed");
   const allFailed = statuses.length > 0 && statuses.every((s) => s.state === "failed");
   const heroMode = !userSearched && !showSaved;
-  const clearFilters = () => { setRegion("All"); setCategory("All"); setSource("All"); setMode("All"); setWhere(""); };
+  const clearFilters = () => { setRegion("All"); setCategory("All"); setSource("All"); setMode("All"); setLevel("All"); setWhere(""); };
 
   const selectJob = (id: string) => {
     setSelectedId(id); setSheetOpen(true);
@@ -277,8 +288,9 @@ function Inner() {
     if (region !== "All") on.region = region;
     if (category !== "All") on.category = category;
     if (source !== "All") on.source = source;
+    if (level !== "All") on.level = level;
     if (Object.keys(on).length) void track("filter", on);
-  }, [mode, region, category, source, userSearched]);
+  }, [mode, region, category, source, level, userSearched]);
 
   // keyboard navigation
   useEffect(() => {
@@ -306,6 +318,7 @@ function Inner() {
 
   const activeChips: Array<{ label: string; clear: () => void }> = [];
   if (mode !== "All") activeChips.push({ label: mode, clear: () => setMode("All") });
+  if (level !== "All") activeChips.push({ label: t(`level.${level}`), clear: () => setLevel("All") });
   if (region !== "All") activeChips.push({ label: region, clear: () => setRegion("All") });
   if (category !== "All") activeChips.push({ label: category, clear: () => setCategory("All") });
   if (source !== "All") activeChips.push({ label: source, clear: () => setSource("All") });
@@ -365,10 +378,10 @@ function Inner() {
           <aside className="hidden lg:sticky lg:top-[72px] lg:block lg:self-start">
             <div className="pane-scroll themed max-h-[calc(100vh-88px)] overflow-y-auto rounded-[14px] border border-line bg-surface p-3">
               <Filters
-                regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES}
-                region={region} category={category} source={source} mode={mode}
-                regionCounts={regionCounts} categoryCounts={categoryCounts} sourceCounts={sourceCounts} modeCounts={modeCounts}
-                onRegion={setRegion} onCategory={setCategory} onSource={setSource} onMode={setMode}
+                regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES} levels={LEVELS}
+                region={region} category={category} source={source} mode={mode} level={level}
+                regionCounts={regionCounts} categoryCounts={categoryCounts} sourceCounts={sourceCounts} modeCounts={modeCounts} levelCounts={levelCounts}
+                onRegion={setRegion} onCategory={setCategory} onSource={setSource} onMode={setMode} onLevel={setLevel}
                 onClear={clearFilters} hasFailures={hasFailures}
               />
             </div>
@@ -430,10 +443,10 @@ function Inner() {
             {mobileFilters && (
               <div className="themed mb-3 animate-fade-up rounded-[14px] border border-line bg-surface p-3 lg:hidden">
                 <Filters
-                  regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES}
-                  region={region} category={category} source={source} mode={mode}
-                  regionCounts={regionCounts} categoryCounts={categoryCounts} sourceCounts={sourceCounts} modeCounts={modeCounts}
-                  onRegion={setRegion} onCategory={setCategory} onSource={setSource} onMode={setMode}
+                  regions={REGIONS} categories={CATEGORIES} sources={SOURCES} modes={WORKMODES} levels={LEVELS}
+                  region={region} category={category} source={source} mode={mode} level={level}
+                  regionCounts={regionCounts} categoryCounts={categoryCounts} sourceCounts={sourceCounts} modeCounts={modeCounts} levelCounts={levelCounts}
+                  onRegion={setRegion} onCategory={setCategory} onSource={setSource} onMode={setMode} onLevel={setLevel}
                   onClear={clearFilters} hasFailures={hasFailures}
                 />
               </div>

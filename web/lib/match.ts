@@ -23,6 +23,23 @@ function detectJobLevel(title: string): ExpLevel {
   return "";
 }
 
+export const JOB_LEVELS = ["Intern", "Entry", "Mid", "Senior", "Lead"] as const;
+
+/** Experience level a listing is asking for, for the Experience filter. The
+ *  title wins ("Senior …", "Intern …"); otherwise a stated "N years" in the
+ *  title or description decides. "" when the listing doesn't say. */
+export function jobLevel(job: Pick<Job, "title" | "snippet">): ExpLevel {
+  const byTitle = detectJobLevel(job.title);
+  if (byTitle) return byTitle;
+  const text = `${job.title} ${job.snippet ?? ""}`.toLowerCase();
+  const m = text.match(/(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b/);
+  if (!m) return /\bfresh(?:er|ers)?\b|no experience (?:required|needed)/.test(text) ? "Entry" : "";
+  const years = parseInt(m[1], 10);
+  if (years <= 1) return "Entry";
+  if (years <= 4) return "Mid";
+  return years <= 25 ? "Senior" : "";
+}
+
 /** Score a job against a user profile. Only the preferences the user actually
  *  filled in contribute, so an incomplete profile isn't penalised. */
 export function matchJob(job: Job, profile: Profile): MatchResult {

@@ -6,6 +6,7 @@ type Counts = Record<string, number>;
 
 const LIMIT = 6; // options shown per group before "Show more"
 const MODE_SET = new Set(["Remote", "Hybrid", "Onsite"]);
+const LEVEL_SET = new Set(["Intern", "Entry", "Mid", "Senior", "Lead"]);
 
 function FacetGroup({
   title, options, selected, counts, onSelect
@@ -17,7 +18,7 @@ function FacetGroup({
   const visible = options.filter((o) => o === "All" || o === selected || (counts[o] ?? 0) > 0);
   const shown = expanded ? visible : visible.slice(0, LIMIT);
   const hidden = visible.length - shown.length;
-  const label = (opt: string) => (opt === "All" ? t("opt.All") : MODE_SET.has(opt) ? t(`mode.${opt}`) : opt);
+  const label = (opt: string) => (opt === "All" ? t("opt.All") : MODE_SET.has(opt) ? t(`mode.${opt}`) : LEVEL_SET.has(opt) ? t(`level.${opt}`) : opt);
 
   return (
     <div>
@@ -54,20 +55,20 @@ function FacetGroup({
 }
 
 export function Filters({
-  regions, categories, sources, modes,
-  region, category, source, mode,
-  regionCounts, categoryCounts, sourceCounts, modeCounts,
-  onRegion, onCategory, onSource, onMode, onClear,
+  regions, categories, sources, modes, levels,
+  region, category, source, mode, level,
+  regionCounts, categoryCounts, sourceCounts, modeCounts, levelCounts,
+  onRegion, onCategory, onSource, onMode, onLevel, onClear,
   hasFailures
 }: {
-  regions: string[]; categories: string[]; sources: string[]; modes: string[];
-  region: string; category: string; source: string; mode: string;
-  regionCounts: Counts; categoryCounts: Counts; sourceCounts: Counts; modeCounts: Counts;
-  onRegion: (v: string) => void; onCategory: (v: string) => void; onSource: (v: string) => void; onMode: (v: string) => void;
+  regions: string[]; categories: string[]; sources: string[]; modes: string[]; levels: string[];
+  region: string; category: string; source: string; mode: string; level: string;
+  regionCounts: Counts; categoryCounts: Counts; sourceCounts: Counts; modeCounts: Counts; levelCounts: Counts;
+  onRegion: (v: string) => void; onCategory: (v: string) => void; onSource: (v: string) => void; onMode: (v: string) => void; onLevel: (v: string) => void;
   onClear: () => void; hasFailures: boolean;
 }) {
   const { t } = useT();
-  const dirty = region !== "All" || category !== "All" || source !== "All" || mode !== "All";
+  const dirty = region !== "All" || category !== "All" || source !== "All" || mode !== "All" || level !== "All";
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between px-1">
@@ -79,6 +80,7 @@ export function Filters({
         )}
       </div>
       <FacetGroup title={t("filters.workMode")} options={modes} selected={mode} counts={modeCounts} onSelect={onMode} />
+      <FacetGroup title={t("filters.experience")} options={levels} selected={level} counts={levelCounts} onSelect={onLevel} />
       <FacetGroup title={t("filters.region")} options={regions} selected={region} counts={regionCounts} onSelect={onRegion} />
       <FacetGroup title={t("filters.category")} options={categories} selected={category} counts={categoryCounts} onSelect={onCategory} />
       <FacetGroup title={t("filters.source")} options={sources} selected={source} counts={sourceCounts} onSelect={onSource} />
