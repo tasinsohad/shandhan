@@ -29,9 +29,13 @@ export function Logo({ size = 30, showScript = false }: { size?: number; showScr
     <span className="flex items-center gap-2.5">
       <LogoMark size={size} />
       <span className="flex flex-col leading-none">
-        <span className="text-[18px] font-extrabold leading-none tracking-[-0.03em] text-ink">Sandhan</span>
+        <span className="text-[18px] font-extrabold leading-none tracking-[-0.03em] text-ink">
+          Sandhan
+          {/* Philippines version marker, so visitors can tell which version they are on. */}
+          <sup className="ph-only relative -top-[7px] ml-[3px] text-[10px] font-bold tracking-[0.04em] text-brand">PH</sup>
+        </span>
         {showScript && (
-          <span className="font-bengali mt-[3px] text-[11px] font-medium leading-none text-muted">সন্ধান</span>
+          <span className="font-bengali bd-only mt-[3px] text-[11px] font-medium leading-none text-muted">সন্ধান</span>
         )}
       </span>
     </span>

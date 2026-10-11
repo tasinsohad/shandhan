@@ -174,7 +174,7 @@ export default function DeveloperPage() {
             <LogoMark size={46} />
             <div className="min-w-0">
               <h2 className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">
-                Sandhan <span className="font-bengali text-[15px] font-medium tracking-normal text-brand-ink">সন্ধান</span>
+                Sandhan <span className="font-bengali bd-only text-[15px] font-medium tracking-normal text-brand-ink">সন্ধান</span>
               </h2>
               <p className="mt-1.5 max-w-[66ch] text-pretty text-[14px] leading-6 text-muted">
                 {t("dev.sandhanDesc", { n: SOURCE_NAMES.length })}

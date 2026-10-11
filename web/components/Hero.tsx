@@ -16,8 +16,8 @@ export function Hero({
     <section className="bg-surface">
       <div className="mx-auto max-w-[820px] px-4 pb-16 pt-14 text-center sm:px-6 sm:pb-[72px] sm:pt-24">
         <span className="animate-rise inline-flex items-center gap-2 rounded-full bg-surface-2 px-3.5 py-1.5 text-[13px] font-semibold text-muted">
-          <span className="font-bengali text-brand-ink">সন্ধান</span>
-          <span className="h-[3px] w-[3px] rounded-full bg-faint/60" aria-hidden />
+          <span className="font-bengali bd-only text-brand-ink">সন্ধান</span>
+          <span className="bd-only h-[3px] w-[3px] rounded-full bg-faint/60" aria-hidden />
           <span>{ph ? "Philippines, remote & international jobs" : t("hero.eyebrow")}</span>
         </span>
         <h1 className="mt-6 text-balance text-[38px] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[58px]">

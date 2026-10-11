@@ -21,7 +21,7 @@ export default function AboutPage() {
       <PageHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">
-          {t("about.title")} <span className="font-bengali ml-1 text-[18px] font-semibold text-muted">সন্ধান</span>
+          {t("about.title")} <span className="font-bengali bd-only ml-1 text-[18px] font-semibold text-muted">সন্ধান</span>
         </h1>
         <p className="mt-2 text-[15px] leading-7 text-muted">{t("about.lead")}</p>
 

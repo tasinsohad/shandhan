@@ -633,7 +633,7 @@ function Footer({ sources, ph }: { sources: readonly string[]; ph: boolean }) {
           <div className="flex items-center gap-2.5">
             <LogoMark size={26} />
             <div className="leading-tight">
-              <div className="text-[14px] font-extrabold tracking-[-0.03em] text-ink">Sandhan <span className="font-bengali ml-0.5 text-[12.5px] font-medium tracking-normal text-muted">সন্ধান</span></div>
+              <div className="text-[14px] font-extrabold tracking-[-0.03em] text-ink">Sandhan <span className="font-bengali bd-only ml-0.5 text-[12.5px] font-medium tracking-normal text-muted">সন্ধান</span></div>
               <div className="text-[11.5px] text-muted">{ph ? "The search, done for you — Philippines & worldwide." : "The search, done for you — Bangladesh & worldwide."}</div>
             </div>
           </div>

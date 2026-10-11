@@ -72,6 +72,18 @@ export function MembershipProvider({ children }: { children: React.ReactNode }) 
   // The paid version is English-only (the language switch is hidden there).
   const { lang, setLang } = useT();
   useEffect(() => { if (ready && isPH && lang !== "en") setLang("en"); }, [ready, isPH, lang, setLang]);
+  // ...and so is the tab title: drop the Bengali name from it, on every page.
+  useEffect(() => {
+    if (!ready || !isPH) return;
+    const strip = () => {
+      const clean = document.title.replace(/\s*\([ঀ-৿\s]+\)/g, "");
+      if (clean !== document.title) document.title = clean;
+    };
+    strip();
+    const watch = new MutationObserver(strip);
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => watch.disconnect();
+  }, [ready, isPH]);
   return (
     <Ctx.Provider value={{ region, ready, isPH, subscribed, locked: isPH && !subscribed, expiresAt, searchesLeft, pendingRequest, refresh, setSearchesLeft }}>
       {children}
