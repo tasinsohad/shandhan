@@ -7,6 +7,9 @@ import { SOURCE_NAMES } from "../../lib/sources";
 import { useT } from "../../lib/i18n";
 import { ExternalIcon, MapPinIcon } from "../../components/icons";
 
+// 32px-wide blurred copy of /developer-cover.jpg, shown until the photo arrives.
+const COVER_BLUR = "data:image/jpeg;base64,/9j/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCAAIACADASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAIFBv/EACAQAAIBBAEFAAAAAAAAAAAAAAABAgMEBRExBhMhInH/xAAVAQEBAAAAAAAAAAAAAAAAAAAAAf/EABYRAQEBAAAAAAAAAAAAAAAAAAARIf/aAAwDAQACEQMRAD8A7dceCHGTfLXwADP6guatvj32V7Setl4erWrWUJXEdTAFWZX/2Q==";
+
 /* ----------------------------------------------------------------------------
  * Edit this block to customize the developer page. Empty links are hidden.
  * -------------------------------------------------------------------------- */
@@ -92,11 +95,13 @@ export default function DeveloperPage() {
       <main className="mx-auto w-full max-w-[920px] flex-1 px-4 py-8 sm:px-7 sm:py-9">
         {/* profile hero */}
         <section className="themed overflow-hidden rounded-[18px] border border-line bg-surface">
-          <div
-            className="h-[150px] bg-ink bg-cover"
-            style={{ backgroundImage: "url('/developer-cover.jpg')", backgroundPosition: "50% 0%" }}
-            aria-hidden
-          />
+          {/* The tiny blurred copy is inline, so the cover is there from the first
+              paint; the real photo loads over it at high priority. */}
+          <div className="relative h-[150px] bg-ink bg-cover" style={{ backgroundImage: `url(${COVER_BLUR})`, backgroundPosition: "50% 0%" }} aria-hidden>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/developer-cover.jpg" alt="" fetchPriority="high" decoding="async"
+              className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: "50% 0%" }} />
+          </div>
           <div className="px-5 pb-7 sm:px-8">
             <div className="-mt-[58px] flex items-end gap-4">
               <Avatar />

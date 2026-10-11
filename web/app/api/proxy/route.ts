@@ -5,7 +5,8 @@ const ALLOWED_HOSTS = new Set([
   "himalayas.app",
   "weworkremotely.com",
   "www.weworkremotely.com",
-  "studio.skill.jobs",
+  "skill.jobs",
+  "shomvob.com",
   // Bangladesh portals read as HTML/JSON (no CORS)
   "bdjobscareers.com",
   "www.bdjobscareers.com",
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
-        Accept: "application/json, application/rss+xml, text/xml, */*",
+        Accept: "text/html, application/json, application/rss+xml, text/xml, */*",
         "Accept-Language": "en-US,en;q=0.9"
       },
       cache: "no-store",

@@ -4,6 +4,8 @@
 // server-safe (no DOMParser) — BD Jobs Careers exposes a clean WordPress REST
 // feed that already aggregates govt / bank / NGO / company / newspaper circulars.
 
+import { embeddedJobs } from "./sources";
+
 export type CircularType = "govt" | "bank" | "ngo" | "company" | "teacher" | "defense" | "other";
 
 export const CIRCULAR_TYPES: CircularType[] = ["govt", "bank", "ngo", "company", "teacher", "defense", "other"];
@@ -237,7 +239,7 @@ async function fetchBdjobsCirculars(signal?: AbortSignal): Promise<Circular[]> {
   return out;
 }
 
-/* ---------------- Skill Jobs (studio.skill.jobs API, JSON) ---------------- */
+/* ---------------- Skill Jobs (public listing page) ---------------- */
 type SkillJob = {
   id: number; slug: string; title: string;
   company_info?: { name?: string; logo?: string }; company_name?: string;
@@ -246,14 +248,14 @@ type SkillJob = {
 };
 
 async function fetchSkillJobsCirculars(signal?: AbortSignal): Promise<Circular[]> {
-  const res = await fetch("https://studio.skill.jobs/api/job_search/?limit=80", {
-    headers: { "User-Agent": "SandhanBot/1.0", Accept: "application/json" },
+  const res = await fetch("https://skill.jobs/browse-jobs", {
+    headers: { "User-Agent": "SandhanBot/1.0", Accept: "text/html" },
     cache: "no-store",
     signal
   });
   if (!res.ok) throw new Error(`Skill Jobs: HTTP ${res.status}`);
-  const data = await res.json();
-  const items: SkillJob[] = (data?.results ?? []).filter((j: SkillJob) => j && j.slug);
+  const items = embeddedJobs<SkillJob>(await res.text()).filter((j) => j && j.slug && j.title);
+  if (items.length === 0) throw new Error("Skill Jobs: no jobs on the page");
   return items.map((j) => {
     const company = j.company_info?.name || j.company_name || null;
     const text = `${j.title} ${company ?? ""} ${j.level ?? ""} ${j.type ?? ""}`;

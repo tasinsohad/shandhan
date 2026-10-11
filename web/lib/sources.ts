@@ -14,13 +14,13 @@ export type SourceStatus = {
 };
 
 export const SOURCE_NAMES = [
-  "bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
+  "bdjobs", "Skill Jobs", "Shomvob", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
   "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
   "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring", "Kalibrr", "JobStreet", "PhilJobNet"
 ] as const;
 
 /** Boards that only carry Bangladesh jobs. */
-export const BD_SOURCE_NAMES: readonly string[] = ["bdjobs", "Skill Jobs", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs"];
+export const BD_SOURCE_NAMES: readonly string[] = ["bdjobs", "Skill Jobs", "Shomvob", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs"];
 /** Boards that only carry Philippines jobs. */
 export const PH_SOURCE_NAMES: readonly string[] = ["Kalibrr", "JobStreet", "PhilJobNet"];
 /** What each version of the site searches: its own country's boards plus the
@@ -661,7 +661,35 @@ async function fetchWWR(query: string, signal?: AbortSignal): Promise<Job[]> {
   return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
-/* ---------------- Skill Jobs (Bangladesh, via proxy) ---------------- */
+/* ---------------- Jobs embedded in a public page ---------------- */
+/** Skill Jobs and Shomvob are Next.js sites whose public listing page carries
+ *  its jobs inside the HTML (as `initialJobs`). This reads that list from the
+ *  page a visitor gets — no API, no key. */
+export function embeddedJobs<T>(html: string): T[] {
+  let text = "";
+  const chunk = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g;
+  for (let m = chunk.exec(html); m; m = chunk.exec(html)) {
+    try { text += JSON.parse(`"${m[1]}"`); } catch { /* skip a chunk that isn't plain text */ }
+  }
+  const at = text.indexOf('"initialJobs":[');
+  if (at < 0) return [];
+  const start = at + '"initialJobs":'.length;
+  let depth = 0, inString = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === "[" || c === "{") depth++;
+    else if ((c === "]" || c === "}") && --depth === 0) {
+      try { const list = JSON.parse(text.slice(start, i + 1)); return Array.isArray(list) ? list : []; } catch { return []; }
+    }
+  }
+  return [];
+}
+
+/* ---------------- Skill Jobs (Bangladesh, public page via proxy) ---------------- */
 type SkillJob = {
   id: number; slug: string; title: string; type?: string;
   company_info?: { name?: string; logo?: string }; company_name?: string;
@@ -712,12 +740,53 @@ function mapSkillJob(j: SkillJob): Job {
 }
 
 async function fetchSkillJobs(query: string, signal?: AbortSignal): Promise<Job[]> {
-  const res = await fetch(proxied("https://studio.skill.jobs/api/job_search/?limit=80"), { cache: "no-store", signal });
+  const res = await fetch(proxied("https://skill.jobs/browse-jobs"), { cache: "no-store", signal });
   if (!res.ok) throw new Error(`Skill Jobs: HTTP ${res.status}`);
-  const data = await res.json();
-  if (data?.error) throw new Error(`Skill Jobs: ${data.error}`);
-  const items: SkillJob[] = (data?.results ?? []).filter((j: SkillJob) => j && j.slug);
+  const items = embeddedJobs<SkillJob>(await res.text()).filter((j) => j && j.slug && j.title);
+  if (items.length === 0) throw new Error("Skill Jobs: no jobs on the page");
   return applyQueryFilter(items.map(mapSkillJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
+}
+
+/* ---------------- Shomvob (Bangladesh, public homepage via proxy) ---------------- */
+type ShomvobJob = {
+  id: number; job_title?: string; company_name?: string; company_logo?: string; salary_range?: string;
+  job_locations_en?: string; job_locations?: string; location_type?: string;
+  job_live_at?: string; application_deadline?: string;
+  job_type_en?: string; employment_status_en?: string; work_exp_en?: string; vacancy?: number;
+};
+
+function mapShomvob(j: ShomvobJob): Job {
+  const loc = j.job_locations_en || j.job_locations || "Bangladesh";
+  const pay = (j.salary_range || "").trim();
+  // Salary is written in Bengali; without a figure it just says "negotiable".
+  const salary = !pay || /^(--|n\/a)$/i.test(pay) ? "Not disclosed" : /[0-9\u09E6-\u09EF]/.test(pay) ? pay.replace(/tk\.?\s*/i, "৳") : "Negotiable";
+  const text = `${j.job_title ?? ""} ${j.company_name ?? ""} ${j.job_type_en ?? ""} ${loc}`;
+  const parts = [j.employment_status_en, j.job_type_en, j.work_exp_en ? `${j.work_exp_en} experience` : ""].filter(Boolean).join(" · ");
+  return {
+    id: `shomvob-${j.id}`,
+    title: j.job_title || "Untitled role",
+    company: j.company_name || "Unknown",
+    location: loc,
+    region: inferRegion(`${loc} Bangladesh`),
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary,
+    posted: j.job_live_at ? timeAgo(j.job_live_at) : "Recent",
+    ts: toTs(j.job_live_at),
+    workMode: detectWorkMode(`${j.location_type ?? ""} ${text}`) || "Onsite",
+    source: "Shomvob",
+    apply_link: `https://app.shomvob.co/single-job-description?id=${j.id}`,
+    logo: j.company_logo && j.company_logo.startsWith("https://") ? j.company_logo : undefined,
+    snippet: `${parts}${j.vacancy ? ` · ${j.vacancy} vacancy` : ""}${j.application_deadline ? `. Deadline: ${j.application_deadline}.` : ""}`.trim()
+  } as Job;
+}
+
+async function fetchShomvob(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const res = await fetch(proxied("https://shomvob.com/"), { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`Shomvob: HTTP ${res.status}`);
+  const items = embeddedJobs<ShomvobJob>(await res.text()).filter((j) => j && j.id && j.job_title);
+  if (items.length === 0) throw new Error("Shomvob: no jobs on the page");
+  return applyQueryFilter(items.map(mapShomvob), (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- Shared helpers for Bangladesh HTML/REST portals ---------------- */
@@ -1296,6 +1365,7 @@ async function fetchPhilJobNet(query: string, signal?: AbortSignal): Promise<Job
 const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, signal?: AbortSignal) => Promise<Job[]> }> = [
   { name: "bdjobs", fn: fetchBDJobs },
   { name: "Skill Jobs", fn: fetchSkillJobs },
+  { name: "Shomvob", fn: fetchShomvob },
   { name: "job.com.bd", fn: fetchJobComBD },
   { name: "Chakrie", fn: fetchChakrie },
   { name: "BD Jobs Careers", fn: fetchBDJobsCareers },
