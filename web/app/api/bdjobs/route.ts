@@ -2,11 +2,13 @@
 // The bdjobs API sends no CORS headers, so browsers block direct calls.
 // This route just forwards the request server-side (no key needed) and
 // caches for 10 minutes — trivial usage on the Vercel free plan.
+// `isPro=0` is what makes the API return the regular listings; without it only
+// the handful of featured ("premium") jobs come back.
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const keyword = (searchParams.get("Keyword") ?? "").slice(0, 80);
   const pg = Math.min(Math.max(parseInt(searchParams.get("pg") ?? "1", 10) || 1, 1), 200);
-  const upstream = `https://api.bdjobs.com/Jobs/api/JobSearch/GetJobSearch?Keyword=${encodeURIComponent(keyword)}&pg=${pg}`;
+  const upstream = `https://api.bdjobs.com/Jobs/api/JobSearch/GetJobSearch?Keyword=${encodeURIComponent(keyword)}&pg=${pg}&rpp=100&isPro=0`;
 
   try {
     const res = await fetch(upstream, {

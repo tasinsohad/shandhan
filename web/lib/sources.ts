@@ -78,7 +78,7 @@ async function fetchArbeitnow(query: string, signal?: AbortSignal): Promise<Job[
     (j) => `${j.title} ${j.company_name} ${j.description ?? ""} ${(j.tags ?? []).join(" ")}`,
     query
   );
-  return filtered.slice(0, 280).map((j) => {
+  return filtered.slice(0, 1000).map((j) => {
     const text = `${j.title} ${j.company_name} ${j.description ?? ""}`;
     const loc = j.remote ? `Remote — ${j.location || "Worldwide"}` : j.location || "—";
     return {
@@ -164,7 +164,7 @@ async function fetchRemoteOK(query: string, signal?: AbortSignal): Promise<Job[]
     (j) => `${j.position ?? ""} ${j.company ?? ""} ${(j.tags ?? []).join(" ")}`,
     query
   );
-  return filtered.slice(0, 280).map((j) => {
+  return filtered.slice(0, 1000).map((j) => {
     const text = `${j.position ?? ""} ${j.company ?? ""} ${(j.tags ?? []).join(" ")} ${clean(j.description ?? "").slice(0, 200)}`;
     const rawLogo = j.company_logo || j.logo || "";
     const logo = rawLogo ? (rawLogo.startsWith("http") ? rawLogo : `https://remoteok.com${rawLogo}`) : undefined;
@@ -247,7 +247,7 @@ async function fetchJobicy(query: string, signal?: AbortSignal): Promise<Job[]> 
     (j) => `${j.jobTitle} ${j.companyName} ${(j.jobIndustry ?? []).join(" ")} ${j.jobExcerpt ?? ""}`,
     query
   );
-  return filtered.slice(0, 280).map(mapJobicyItem);
+  return filtered.slice(0, 1000).map(mapJobicyItem);
 }
 
 /* ---------------- The Muse ---------------- */
@@ -304,7 +304,7 @@ async function fetchMuse(query: string, signal?: AbortSignal): Promise<Job[]> {
     (j) => `${j.name} ${j.company?.name ?? ""} ${(j.categories ?? []).map((c) => c.name).join(" ")} ${museLocation(j)} ${clean(j.contents ?? "", 300)}`,
     query
   );
-  return filtered.slice(0, 280).map(mapMuseItem);
+  return filtered.slice(0, 1000).map(mapMuseItem);
 }
 
 /* ---------------- Greenhouse (curated company boards) ---------------- */
@@ -397,10 +397,10 @@ async function fetchGreenhouse(query: string, signal?: AbortSignal): Promise<Job
     if (s.status !== "fulfilled") continue;
     const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
       .sort((a, b) => b.ts - a.ts)
-      .slice(0, 26); // cap per company
+      .slice(0, 60); // cap per company
     out.push(...kept);
   }
-  return out.sort((a, b) => b.ts - a.ts).slice(0, 340);
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 1500);
 }
 
 /* ---------------- Ashby (startup boards — onsite + remote) ---------------- */
@@ -467,10 +467,10 @@ async function fetchAshby(query: string, signal?: AbortSignal): Promise<Job[]> {
     if (s.status !== "fulfilled") continue;
     const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
       .sort((a, b) => b.ts - a.ts)
-      .slice(0, 26);
+      .slice(0, 60);
     out.push(...kept);
   }
-  return out.sort((a, b) => b.ts - a.ts).slice(0, 360);
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 1500);
 }
 
 /* ---------------- Lever (company boards — onsite + remote) ---------------- */
@@ -535,10 +535,10 @@ async function fetchLever(query: string, signal?: AbortSignal): Promise<Job[]> {
     if (s.status !== "fulfilled") continue;
     const kept = applyQueryFilter(s.value, (j) => `${j.title} ${j.company} ${j.location} ${j.snippet}`, query, 3)
       .sort((a, b) => b.ts - a.ts)
-      .slice(0, 26);
+      .slice(0, 60);
     out.push(...kept);
   }
-  return out.sort((a, b) => b.ts - a.ts).slice(0, 280);
+  return out.sort((a, b) => b.ts - a.ts).slice(0, 1000);
 }
 
 /* ---------------- Himalayas (remote, via proxy) ---------------- */
@@ -608,7 +608,7 @@ async function fetchHimalayas(query: string, signal?: AbortSignal): Promise<Job[
     (j) => `${j.title} ${j.companyName ?? ""} ${(j.categories ?? []).join(" ")} ${j.excerpt ?? ""}`,
     query
   );
-  return filtered.slice(0, 280).map(mapHimalayas);
+  return filtered.slice(0, 1000).map(mapHimalayas);
 }
 
 /* ---------------- We Work Remotely (RSS, via proxy) ---------------- */
@@ -658,7 +658,7 @@ async function fetchWWR(query: string, signal?: AbortSignal): Promise<Job[]> {
     const pub = get(el, "pubDate");
     return mapWWR(title, link, description, region, toTs(pub));
   }).filter((j) => j.apply_link);
-  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- Skill Jobs (Bangladesh, via proxy) ---------------- */
@@ -717,7 +717,7 @@ async function fetchSkillJobs(query: string, signal?: AbortSignal): Promise<Job[
   const data = await res.json();
   if (data?.error) throw new Error(`Skill Jobs: ${data.error}`);
   const items: SkillJob[] = (data?.results ?? []).filter((j: SkillJob) => j && j.slug);
-  return applyQueryFilter(items.map(mapSkillJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(items.map(mapSkillJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- Shared helpers for Bangladesh HTML/REST portals ---------------- */
@@ -812,7 +812,7 @@ async function fetchBDJobsCareers(query: string, signal?: AbortSignal): Promise<
   const data = await res.json();
   if (!Array.isArray(data)) throw new Error("BD Jobs Careers: unexpected response");
   const items = (data as WPPost[]).filter((p) => p && p.id && p.link);
-  return applyQueryFilter(items.map((p) => mapWPPost(p, "BD Jobs Careers")), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(items.map((p) => mapWPPost(p, "BD Jobs Careers")), (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- BD-Career (circular cards, via proxy) ---------------- */
@@ -855,7 +855,7 @@ function mapBDCareerCard(card: Element): Job | null {
 async function fetchBDCareer(query: string, signal?: AbortSignal): Promise<Job[]> {
   // Paginate the deep category via ?paged=N; the smaller ones have one page.
   const urls = [
-    ...[1, 2, 3, 4].map((p) => `https://bd-career.com/category/${BDCAREER_DEEP}/${p > 1 ? `?paged=${p}` : ""}`),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => `https://bd-career.com/category/${BDCAREER_DEEP}/${p > 1 ? `?paged=${p}` : ""}`),
     ...BDCAREER_CATS.map((c) => `https://bd-career.com/category/${c}/`)
   ];
   const settled = await Promise.allSettled(
@@ -871,7 +871,7 @@ async function fetchBDCareer(query: string, signal?: AbortSignal): Promise<Job[]
       if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
     }
   }
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- job.com.bd (listing cards, via proxy) ---------------- */
@@ -915,7 +915,7 @@ async function fetchJobComBD(query: string, signal?: AbortSignal): Promise<Job[]
     const job = mapJobComBDCard(card);
     if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
   }
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- Chakrie (listing cards, via proxy) ---------------- */
@@ -951,9 +951,10 @@ function mapChakrieCard(card: Element): Job | null {
 }
 
 async function fetchChakrie(query: string, signal?: AbortSignal): Promise<Job[]> {
-  const url = query.trim() ? `https://chakrie.com/jobs/?q=${encodeURIComponent(query.trim())}` : "https://chakrie.com/jobs/";
-  const doc = await fetchProxiedDoc(url, "text/html", "Chakrie", signal);
-  const cards = Array.from(doc.querySelectorAll(".job-result-card"));
+  const base = `https://chakrie.com/jobs/?q=${encodeURIComponent(query.trim())}`;
+  const settled = await Promise.allSettled([1, 2, 3, 4, 5, 6, 7, 8].map((p) => fetchProxiedDoc(`${base}&page=${p}`, "text/html", "Chakrie", signal)));
+  if (settled[0].status === "rejected") throw settled[0].reason;
+  const cards = settled.flatMap((s) => (s.status === "fulfilled" ? Array.from(s.value.querySelectorAll(".job-result-card")) : []));
   if (cards.length === 0) throw new Error("Chakrie: no cards");
   const seen = new Set<string>();
   const out: Job[] = [];
@@ -961,7 +962,7 @@ async function fetchChakrie(query: string, signal?: AbortSignal): Promise<Job[]>
     const job = mapChakrieCard(card);
     if (job && !seen.has(job.apply_link)) { seen.add(job.apply_link); out.push(job); }
   }
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- MyJobs (homepage featured roles, via proxy) ---------------- */
@@ -1074,7 +1075,7 @@ async function fetchHackerNews(query: string, signal?: AbortSignal): Promise<Job
     } as Job;
   });
 
-  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(mapped, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- bdjobs (Bangladesh, via proxy) ---------------- */
@@ -1084,20 +1085,6 @@ type BDJobsItem = {
   Salary?: string; WorkPlace?: string; experience?: string;
   jobContext?: string; jobDescription?: string; OnlineJob?: string;
 };
-
-const BD_SEEDS_FIRST = ["developer", "engineer", "designer", "marketing", "sales", "support", "accountant", "remote"];
-// Broad Bangladesh coverage — bdjobs returns a small spotlight per keyword, so a
-// wide seed list (fanned out in the background pass) pulls in far more BD roles.
-const BD_SEEDS_EXTRA = [
-  "officer", "executive", "manager", "assistant", "data", "hr", "accounts", "teacher",
-  "bank", "ngo", "pharma", "pharmacist", "garments", "merchandiser", "textile",
-  "nurse", "doctor", "medical", "civil", "electrical", "mechanical", "architect",
-  "lawyer", "content", "graphic", "finance", "admin", "procurement", "logistics",
-  "supply chain", "customer", "it", "software", "network", "driver", "intern",
-  "trainee", "operator", "technician", "supervisor", "coordinator", "analyst",
-  "consultant", "research", "lecturer", "receptionist", "digital marketing",
-  "seo", "video editor", "call center", "telesales", "security", "store"
-];
 
 type BDJobsResponse = { data?: BDJobsItem[]; premiumData?: BDJobsItem[]; error?: string };
 
@@ -1131,21 +1118,17 @@ function mapBDJob(j: BDJobsItem): Job {
   } as Job;
 }
 
-async function fetchBDJobs(query: string, signal?: AbortSignal, onlySeeds?: string[]): Promise<Job[]> {
-  const seeds = onlySeeds ?? (query.trim() ? [query.trim()] : BD_SEEDS_FIRST);
-  const settled = await Promise.allSettled(seeds.map((s) => fetchBDSeed(s, signal)));
+/** First page (100 newest) of the keyword — or of the whole board when there
+ *  is no keyword. The background pass reads the remaining pages. */
+async function fetchBDJobs(query: string, signal?: AbortSignal): Promise<Job[]> {
   const seen = new Set<string>();
   const out: Job[] = [];
-  for (const s of settled) {
-    if (s.status !== "fulfilled") continue;
-    for (const item of s.value) {
-      if (!item?.Jobid || seen.has(item.Jobid)) continue;
-      seen.add(item.Jobid);
-      out.push(mapBDJob(item));
-    }
+  for (const item of await fetchBDSeed(query.trim(), signal)) {
+    if (!item?.Jobid || seen.has(item.Jobid)) continue;
+    seen.add(item.Jobid);
+    out.push(mapBDJob(item));
   }
-  if (settled.every((s) => s.status === "rejected")) throw new Error("bdjobs: all seed requests failed");
-  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 280);
+  return applyQueryFilter(out, (j) => `${j.title} ${j.company} ${j.snippet}`, query).slice(0, 1000);
 }
 
 /* ---------------- Kalibrr (Philippines, via proxy) ---------------- */
@@ -1202,10 +1185,12 @@ async function fetchKalibrrPage(query: string, offset: number, signal?: AbortSig
   return ((data?.jobs ?? []) as KalibrrJob[]).filter((j) => j && j.id && j.name);
 }
 
+let kalibrrMore = false;
 async function fetchKalibrr(query: string, signal?: AbortSignal): Promise<Job[]> {
   const first = await fetchKalibrrPage(query, 0, signal);
   const second = first.length === 100 ? await fetchKalibrrPage(query, 100, signal).catch(() => []) : [];
-  return [...first, ...second].map(mapKalibrr).slice(0, 280);
+  kalibrrMore = second.length === 100;
+  return [...first, ...second].map(mapKalibrr).slice(0, 1000);
 }
 
 /* ---------------- JobStreet Philippines (via proxy) ---------------- */
@@ -1256,10 +1241,12 @@ async function fetchJobStreetPage(query: string, page: number, signal?: AbortSig
   return ((data?.data ?? []) as JobStreetJob[]).filter((j) => j && j.id && j.title);
 }
 
+let jobStreetMore = false;
 async function fetchJobStreet(query: string, signal?: AbortSignal): Promise<Job[]> {
   const first = await fetchJobStreetPage(query, 1, signal);
   const second = first.length === 100 ? await fetchJobStreetPage(query, 2, signal).catch(() => []) : [];
-  return [...first, ...second].map(mapJobStreet).slice(0, 280);
+  jobStreetMore = second.length === 100;
+  return [...first, ...second].map(mapJobStreet).slice(0, 1000);
 }
 
 /* ---------------- PhilJobNet (Philippine government job portal, via proxy) ---------------- */
@@ -1332,7 +1319,15 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
 
 export type ProgressUpdate = { jobs: Job[]; statuses: SourceStatus[]; done: boolean; background: boolean };
 
-const MAX_JOBS = 2500;
+const MAX_JOBS = 12000;
+
+/** A link with tracking parameters removed, for spotting the same posting twice.
+ *  The rest of the query string stays: on some boards it is the job's id. */
+function canonicalLink(link: string): string {
+  const [path, qs = ""] = link.split("#")[0].split("?");
+  const kept = qs.split("&").filter((p) => p && !/^(utm_|ref=|referrer=|source=|src=|gh_src=|lever-source)/i.test(p)).sort();
+  return path.replace(/\/+$/, "") + (kept.length ? `?${kept.join("&")}` : "");
+}
 
 function isAbort(e: unknown): boolean {
   return e instanceof DOMException ? e.name === "AbortError" : (e as Error)?.name === "AbortError";
@@ -1346,8 +1341,8 @@ async function eachLimit<T>(items: T[], limit: number, fn: (t: T) => Promise<voi
 }
 
 /** Pass 1: one fast sweep of every source so results appear quickly.
- *  Pass 2 (background): keep digging — more bdjobs seeds, The Muse pages,
- *  Jobicy + Himalayas cursor pages — streaming new jobs in until caps hit. */
+ *  Pass 2 (background): keep digging — further pages of Kalibrr, JobStreet,
+ *  bdjobs, The Muse, Jobicy and Himalayas — streaming new jobs in until caps hit. */
 export async function searchJobsProgressive(
   query: string,
   onUpdate: (u: ProgressUpdate) => void,
@@ -1369,7 +1364,7 @@ export async function searchJobsProgressive(
       if (!j.apply_link) return false;
       // keyword search matches the title / skills / company, not the body
       if (!matchesJobQuery(j, query)) return false;
-      const link = j.apply_link.split("#")[0].split("?")[0].replace(/\/+$/, "");
+      const link = canonicalLink(j.apply_link);
       const role = `${norm(j.title)}@${norm(j.company)}`;
       if (seenLink.has(link) || (j.company && j.company !== "Unknown" && seenRole.has(role))) return false;
       seenLink.add(link);
@@ -1410,35 +1405,44 @@ export async function searchJobsProgressive(
   // ---- Pass 2: background collection ----
   emit(false, true);
 
-  // 2a. bdjobs: extra seeds + deeper pages per seed
-  const pass1Seeds = new Set(query.trim() ? [query.trim()] : BD_SEEDS_FIRST);
-  const bgSeeds = !uses("bdjobs") ? [] : query.trim() ? [...BD_SEEDS_FIRST, ...BD_SEEDS_EXTRA] : BD_SEEDS_EXTRA;
+  // 2a. Kalibrr + JobStreet: the pages after the first two
+  for (let offset = 200; uses("Kalibrr") && kalibrrMore && offset < 2000 && !signal?.aborted; offset += 100) {
+    try {
+      const items = await fetchKalibrrPage(query, offset, signal);
+      if (items.length > 0) { collected.push(...items.map(mapKalibrr)); bump("Kalibrr", items.length); emit(false, true); }
+      if (items.length < 100) break;
+    } catch { break; }
+  }
+  for (let page = 3; uses("JobStreet") && jobStreetMore && page <= 10 && !signal?.aborted; page++) {
+    try {
+      const items = await fetchJobStreetPage(query, page, signal);
+      if (items.length > 0) { collected.push(...items.map(mapJobStreet)); bump("JobStreet", items.length); emit(false, true); }
+      if (items.length < 100) break;
+    } catch { break; }
+  }
+
+  // 2b. bdjobs: the remaining pages of this search (or of the whole board)
   const seenBD = new Set<string>();
   for (const j of collected) {
     const m = /^bdjobs-(.+)$/.exec(j.id);
     if (m) seenBD.add(m[1]);
   }
-  await eachLimit(bgSeeds, 3, async (seed) => {
-    if (signal?.aborted) return;
-    const startPg = pass1Seeds.has(seed) ? 2 : 1;
-    for (let pg = startPg; pg <= 9 && !signal?.aborted; pg++) {
-      let items: BDJobsItem[];
-      try {
-        items = await fetchBDSeed(seed, signal, pg);
-      } catch (e) {
-        if (!isAbort(e)) break;
-        return;
-      }
-      const fresh = items.filter((it) => it?.Jobid && !seenBD.has(it.Jobid));
-      for (const it of items) if (it?.Jobid) seenBD.add(it.Jobid);
-      if (fresh.length === 0) break;
-      const kept = applyQueryFilter(fresh.map(mapBDJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query);
-      if (kept.length > 0) { collected.push(...kept); bump("bdjobs", kept.length); emit(false, true); }
-      if (collected.length >= MAX_JOBS) return;
-    }
+  let bdDone = !uses("bdjobs") || seenBD.size < 100;
+  const bdPages = Array.from({ length: 79 }, (_, i) => i + 2);
+  await eachLimit(bdPages, 3, async (pg) => {
+    if (bdDone || signal?.aborted || collected.length >= MAX_JOBS) return;
+    let items: BDJobsItem[];
+    try {
+      items = await fetchBDSeed(query.trim(), signal, pg);
+    } catch { bdDone = true; return; }
+    const fresh = items.filter((it) => it?.Jobid && !seenBD.has(it.Jobid));
+    for (const it of items) if (it?.Jobid) seenBD.add(it.Jobid);
+    if (fresh.length === 0) { bdDone = true; return; }
+    const kept = applyQueryFilter(fresh.map(mapBDJob), (j) => `${j.title} ${j.company} ${j.snippet}`, query);
+    if (kept.length > 0) { collected.push(...kept); bump("bdjobs", kept.length); emit(false, true); }
   }, signal);
 
-  // 2b. The Muse: a few more pages
+  // 2c. The Muse: a few more pages
   for (let p = 7; uses("The Muse") && p <= 22 && !signal?.aborted && collected.length < MAX_JOBS; p++) {
     try {
       const items = await fetchMusePage(p, signal);
@@ -1453,7 +1457,7 @@ export async function searchJobsProgressive(
     }
   }
 
-  // 2c. Jobicy: follow cursor pages
+  // 2d. Jobicy: follow cursor pages
   let cursor = uses("Jobicy") ? jobicyCursor : null;
   for (let page = 0; page < 8 && cursor && !signal?.aborted; page++) {
     try {
@@ -1463,16 +1467,16 @@ export async function searchJobsProgressive(
         res.items,
         (j) => `${j.jobTitle} ${j.companyName} ${(j.jobIndustry ?? []).join(" ")} ${j.jobExcerpt ?? ""}`,
         query
-      ).slice(0, 280).map(mapJobicyItem);
+      ).slice(0, 1000).map(mapJobicyItem);
       if (kept.length > 0) { collected.push(...kept); bump("Jobicy", kept.length); emit(false, true); }
     } catch (e) {
       if (isAbort(e)) break;
     }
   }
 
-  // 2d. Himalayas: follow cursor pages
+  // 2e. Himalayas: follow cursor pages
   let hcursor = uses("Himalayas") ? himalayasCursor : null;
-  for (let page = 0; page < 6 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
+  for (let page = 0; page < 40 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
     try {
       const res = await fetchHimalayasPage(hcursor, signal);
       hcursor = res.nextCursor;
@@ -1480,7 +1484,7 @@ export async function searchJobsProgressive(
         res.items,
         (j) => `${j.title} ${j.companyName ?? ""} ${(j.categories ?? []).join(" ")} ${j.excerpt ?? ""}`,
         query
-      ).slice(0, 280).map(mapHimalayas);
+      ).slice(0, 1000).map(mapHimalayas);
       if (kept.length > 0) { collected.push(...kept); bump("Himalayas", kept.length); emit(false, true); }
     } catch (e) {
       if (isAbort(e)) break;

@@ -32,12 +32,20 @@ export function geoRegion(req: Request): Region {
   return "bd";
 }
 
-/** The account's version. It is fixed the first time we see the account (in
- *  practice at sign-up), so changing location or using a VPN later doesn't move it. */
+/** The account's version. It is set the first time we see the account (in
+ *  practice at sign-up). A Philippines account stays one wherever it is used,
+ *  and any account used from the Philippines becomes one for good — so signing
+ *  up through a VPN doesn't get a Philippines visitor the free version. */
 export async function memberRegion(db: SupabaseClient<any>, userId: string, req: Request): Promise<Region> {
   const { data } = await db.from("members").select("region").eq("user_id", userId).maybeSingle();
-  if (data?.region === "ph" || data?.region === "bd") return data.region;
+  if (data?.region === "ph") return "ph";
   const region = geoRegion(req);
+  if (region === "ph") {
+    // Only a real country reading moves the account; the local `?region=` test switch doesn't.
+    if (req.headers.get("x-vercel-ip-country")) await db.from("members").upsert({ user_id: userId, region }, { onConflict: "user_id" });
+    return "ph";
+  }
+  if (data?.region === "bd") return "bd";
   await db.from("members").upsert({ user_id: userId, region }, { onConflict: "user_id", ignoreDuplicates: true });
   const again = await db.from("members").select("region").eq("user_id", userId).maybeSingle();
   return again.data?.region === "ph" ? "ph" : again.data?.region === "bd" ? "bd" : region;
