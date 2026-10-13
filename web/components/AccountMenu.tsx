@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
 import { SignInModal } from "./SignInModal";
-import { UserIcon, BookmarkIcon, LogOutIcon } from "./icons";
+import { UserIcon, BookmarkIcon, LogOutIcon, SparkleIcon } from "./icons";
 
 // Shared account control for both headers. Logged out: Sign in / Create account
 // (opens its own modal, so it works on every page). Logged in: a compact profile
@@ -66,6 +66,9 @@ export function AccountMenu({ onSaved, savedCount = 0 }: { onSaved?: () => void;
             </Link>
             <Link href="/upgrade" onClick={() => setOpen(false)} role="menuitem" className={`ph-only ${menuItem}`}>
               <UserIcon size={16} className="text-muted" /> Subscription
+            </Link>
+            <Link href="/refer" onClick={() => setOpen(false)} role="menuitem" className={`ph-only ${menuItem}`}>
+              <SparkleIcon size={16} className="text-muted" /> Refer &amp; earn
             </Link>
             {onSaved ? (
               <button onClick={() => { setOpen(false); onSaved(); }} role="menuitem" className={menuItem}>

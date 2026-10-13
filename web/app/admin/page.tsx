@@ -5,6 +5,7 @@ import { LogoMark } from "../../components/Logo";
 import { AdminAI } from "../../components/AdminAI";
 import { AdminOverview } from "../../components/admin/AdminOverview";
 import { AdminSubscriptions } from "../../components/admin/AdminSubscriptions";
+import { AdminReferrals } from "../../components/admin/AdminReferrals";
 import { AdminUsers } from "../../components/admin/AdminUsers";
 import { AdminActivity } from "../../components/admin/AdminActivity";
 import { adminFetch, Breakdown, Card, Stat, type Insights } from "../../components/admin/shared";
@@ -21,6 +22,7 @@ const TABS = [
   { key: "overview", label: "Overview" },
   { key: "users", label: "Users" },
   { key: "subscriptions", label: "Subscriptions" },
+  { key: "referrals", label: "Referrals" },
   { key: "activity", label: "Activity" },
   { key: "circulars", label: "Circulars" },
   { key: "email", label: "Email" },
@@ -209,6 +211,8 @@ export default function AdminPage() {
             {tab === "users" && <AdminUsers />}
 
             {tab === "subscriptions" && <AdminSubscriptions />}
+
+            {tab === "referrals" && <AdminReferrals />}
 
             {tab === "activity" && <AdminActivity insights={insights} />}
 

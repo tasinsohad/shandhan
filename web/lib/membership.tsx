@@ -26,6 +26,8 @@ const Ctx = createContext<Membership>({
   searchesLeft: null, pendingRequest: false, refresh: async () => {}, setSearchesLeft: () => {}
 });
 
+const REF_KEY = "sandhan-ref";
+
 export async function authHeader(): Promise<Record<string, string>> {
   if (!supabase) return {};
   const { data } = await supabase.auth.getSession();
@@ -63,6 +65,28 @@ export function MembershipProvider({ children }: { children: React.ReactNode }) 
   }, [user]);
 
   useEffect(() => { if (authReady) void refresh(); }, [authReady, refresh]);
+
+  // A visitor who arrives through a friend's link (?ref=CODE) carries the code
+  // until they have an account; then it is handed to the server once.
+  useEffect(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get("ref")?.trim().toUpperCase();
+      if (code && /^[A-Z0-9]{6,12}$/.test(code)) localStorage.setItem(REF_KEY, code);
+    } catch { /* storage unavailable */ }
+  }, []);
+  useEffect(() => {
+    if (!ready || !user || region !== "ph") return;
+    let code: string | null = null;
+    try { code = localStorage.getItem(REF_KEY); } catch { /* storage unavailable */ }
+    if (!code) return;
+    void (async () => {
+      try {
+        const res = await fetch("/api/referral", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: JSON.stringify({ code }) });
+        const j = await res.json();
+        if (j?.final) localStorage.removeItem(REF_KEY);
+      } catch { /* try again on the next visit */ }
+    })();
+  }, [ready, user, region]);
 
   // Keep the page-level marker in step with the account (it starts from the
   // location cookie, but a saved account version wins).

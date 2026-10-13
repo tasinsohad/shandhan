@@ -1,5 +1,6 @@
 import { verifyAdmin, adminDb } from "../../../../lib/admin";
 import { extendedExpiry, upgradeSettings, type UpgradePlan } from "../../../../lib/membershipServer";
+import { creditSubscription } from "../../../../lib/referralServer";
 
 // Admin side of the paid Philippines version: payment requests to approve,
 // current subscribers, granting/extending/cancelling, an account's version,
@@ -109,6 +110,8 @@ export async function POST(req: Request) {
       await db.from("members").upsert({ user_id: userId, region: "ph" }, { onConflict: "user_id" });
       if (action === "approve") {
         await db.from("payment_requests").update({ status: "approved", handled_at: new Date().toISOString(), handled_by: auth.email }).eq("id", body.id);
+        // A confirmed payment (not a free grant) earns the friend who referred this user their reward.
+        await creditSubscription(db, userId).catch(() => {});
       }
       return Response.json({ ok: true, expires_at });
     }
