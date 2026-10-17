@@ -16,13 +16,13 @@ export type SourceStatus = {
 export const SOURCE_NAMES = [
   "bdjobs", "Skill Jobs", "Shomvob", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs",
   "The Muse", "Greenhouse", "Ashby", "Lever", "Arbeitnow", "Remotive",
-  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring", "Kalibrr", "JobStreet", "PhilJobNet"
+  "RemoteOK", "Jobicy", "Himalayas", "We Work Remotely", "HN Hiring", "Kalibrr", "JobStreet", "PhilJobNet", "LinkedIn PH"
 ] as const;
 
 /** Boards that only carry Bangladesh jobs. */
 export const BD_SOURCE_NAMES: readonly string[] = ["bdjobs", "Skill Jobs", "Shomvob", "job.com.bd", "Chakrie", "BD Jobs Careers", "BD-Career", "MyJobs"];
 /** Boards that only carry Philippines jobs. */
-export const PH_SOURCE_NAMES: readonly string[] = ["Kalibrr", "JobStreet", "PhilJobNet"];
+export const PH_SOURCE_NAMES: readonly string[] = ["Kalibrr", "JobStreet", "PhilJobNet", "LinkedIn PH"];
 /** What each version of the site searches: its own country's boards plus the
  *  international + remote ones. */
 export const BD_VERSION_SOURCES: string[] = SOURCE_NAMES.filter((n) => !PH_SOURCE_NAMES.includes(n));
@@ -1379,6 +1379,52 @@ async function fetchPhilJobNet(query: string, signal?: AbortSignal): Promise<Job
   return raw.map(mapPhilJobNet);
 }
 
+/* ---------------- LinkedIn Philippines (via /api/linkedin) ---------------- */
+// LinkedIn's guest jobs API returns HTML fragments with job cards.
+// Parsed server-side by /api/linkedin, returned as JSON.
+type LinkedInRaw = {
+  urn: string; title: string; company: string; location: string;
+  date: string; link: string; logo: string;
+};
+
+function mapLinkedIn(j: LinkedInRaw): Job {
+  const text = `${j.title} ${j.company} ${j.location}`;
+  return {
+    id: `linkedin-${j.urn}`,
+    title: j.title,
+    company: j.company,
+    location: j.location,
+    region: "Philippines",
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: "Not disclosed",
+    posted: j.date ? timeAgo(j.date) : "Recent",
+    ts: toTs(j.date),
+    workMode: detectWorkMode(text),
+    source: "LinkedIn PH",
+    apply_link: j.link,
+    logo: j.logo && j.logo.startsWith("https://") ? j.logo : undefined,
+    snippet: `Listed on LinkedIn Jobs Philippines`
+  } as Job;
+}
+
+async function fetchLinkedInPage(query: string, start: number, signal?: AbortSignal): Promise<LinkedInRaw[]> {
+  const q = query.trim();
+  const url = `/api/linkedin?start=${start}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+  const res = await fetch(url, { cache: "no-store", signal });
+  if (!res.ok) throw new Error(`LinkedIn: HTTP ${res.status}`);
+  const data = await res.json();
+  return (data?.jobs ?? []) as LinkedInRaw[];
+}
+
+let linkedInMore = false;
+async function fetchLinkedIn(query: string, signal?: AbortSignal): Promise<Job[]> {
+  const first = await fetchLinkedInPage(query, 0, signal);
+  const second = first.length >= 10 ? await fetchLinkedInPage(query, 25, signal).catch(() => []) : [];
+  linkedInMore = second.length >= 10;
+  return [...first, ...second].map(mapLinkedIn);
+}
+
 /* ---------------- Progressive runner ---------------- */
 
 const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, signal?: AbortSignal) => Promise<Job[]> }> = [
@@ -1403,7 +1449,8 @@ const FETCHERS: Array<{ name: (typeof SOURCE_NAMES)[number]; fn: (q: string, sig
   { name: "HN Hiring", fn: fetchHackerNews },
   { name: "Kalibrr", fn: fetchKalibrr },
   { name: "JobStreet", fn: fetchJobStreet },
-  { name: "PhilJobNet", fn: fetchPhilJobNet }
+  { name: "PhilJobNet", fn: fetchPhilJobNet },
+  { name: "LinkedIn PH", fn: fetchLinkedIn }
 ];
 
 export type ProgressUpdate = { jobs: Job[]; statuses: SourceStatus[]; done: boolean; background: boolean };
@@ -1575,7 +1622,16 @@ export async function searchJobsProgressive(
     } catch { /* PhilJobNet deep pagination failed, keep the initial results */ }
   }
 
-  // 2f. Himalayas: follow cursor pages
+  // 2f. LinkedIn PH: dig deeper (25 per page, up to 20 pages)
+  for (let start = 50; uses("LinkedIn PH") && linkedInMore && start < 500 && !signal?.aborted && collected.length < MAX_JOBS; start += 25) {
+    try {
+      const items = await fetchLinkedInPage(query, start, signal);
+      if (items.length > 0) { collected.push(...items.map(mapLinkedIn)); bump("LinkedIn PH", items.length); emit(false, true); }
+      if (items.length < 10) break;
+    } catch { break; }
+  }
+
+  // 2g. Himalayas: follow cursor pages
   let hcursor = uses("Himalayas") ? himalayasCursor : null;
   for (let page = 0; page < 40 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
     try {
