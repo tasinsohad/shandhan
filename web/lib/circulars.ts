@@ -298,7 +298,7 @@ function classifyPH(text: string): CircularType {
 
 async function fetchKalibrrCirculars(signal?: AbortSignal): Promise<Circular[]> {
   const out: Circular[] = [];
-  for (let offset = 0; offset < 400; offset += 100) {
+  for (let offset = 0; offset < 1500; offset += 100) {
     const res = await fetch(`https://www.kalibrr.com/kjs/job_board/search?limit=100&offset=${offset}&country=Philippines&sort=Freshness`, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; Sandhan/1.0; +https://www.sandhan.xyz)", Accept: "application/json" },
       cache: "no-store", signal
@@ -330,41 +330,37 @@ async function fetchKalibrrCirculars(signal?: AbortSignal): Promise<Circular[]> 
   return out;
 }
 
-/* ---------------- Philippines: PhilJobNet (government job portal, newest vacancies) ---------------- */
+/* ---------------- Philippines: PhilJobNet (government job portal, via /api/philjobnet) ---------------- */
+// The cron runs server-side, so it can call the internal API route which handles
+// PhilJobNet's ASP.NET ViewState pagination, pulling hundreds of vacancies
+// instead of just the first 10.
 async function fetchPhilJobNetCirculars(signal?: AbortSignal): Promise<Circular[]> {
-  const res = await fetch("https://philjobnet.gov.ph/job-vacancies/", {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; Sandhan/1.0; +https://www.sandhan.xyz)", Accept: "text/html" },
+  // In the cron context we need the full URL; build it from NEXT_PUBLIC_SITE_URL
+  // or VERCEL_URL. Locally, localhost:3000.
+  const host = process.env.NEXT_PUBLIC_SITE_URL
+    || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  const res = await fetch(`${host}/api/philjobnet?pages=30`, {
     cache: "no-store", signal
   });
-  if (!res.ok) throw new Error(`PhilJobNet HTTP ${res.status}`);
-  const html = await res.text();
+  if (!res.ok) throw new Error(`PhilJobNet circular HTTP ${res.status}`);
+  const data = await res.json();
+  type Raw = { slug: string; title: string; company: string; location: string; salary: string; info: string[]; logo: string };
+  const jobs = (data?.jobs ?? []) as Raw[];
   const nice = (s: string) => clean(s, 200).replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase());
-  const out: Circular[] = [];
-  const cards = html.split('<a href="/job-vacancies/job/').slice(1);
-  for (const card of cards) {
-    const slug = card.slice(0, card.indexOf('"'));
-    const pick = (re: RegExp) => { const m = re.exec(card); return m ? nice(m[1]) : ""; };
-    const title = pick(/class="jobtitle">([\s\S]*?)<\/h1>/);
-    if (!slug || !title) continue;
-    const org = pick(/class="companytitle">([\s\S]*?)<\/span>/) || null;
-    const location = pick(/bi-geo-alt[^>]*><\/i>([\s\S]*?)<\/div>/) || "Philippines";
-    const logo = /<img src="(https:\/\/[^"?]+)/.exec(card)?.[1] ?? null;
-    out.push({
-      region: "ph",
-      source: "PhilJobNet",
-      source_ref: slug.split("-").pop() || slug,
-      title,
-      organization: org,
-      type: classifyPH(`${title} ${org ?? ""}`),
-      location,
-      deadline: null,
-      published_at: null,
-      apply_link: `https://philjobnet.gov.ph/job-vacancies/job/${slug}`,
-      image_url: httpsUrlOrNull(logo),
-      excerpt: "Listed on PhilJobNet, the Philippine government job portal."
-    });
-  }
-  return out;
+  return jobs.map((j) => ({
+    region: "ph" as const,
+    source: "PhilJobNet",
+    source_ref: j.slug.split("-").pop() || j.slug,
+    title: nice(j.title),
+    organization: j.company && j.company !== "Unknown" ? nice(j.company) : null,
+    type: classifyPH(`${j.title} ${j.company ?? ""}`),
+    location: nice(j.location) || "Philippines",
+    deadline: null,
+    published_at: null,
+    apply_link: `https://philjobnet.gov.ph/job-vacancies/job/${j.slug}`,
+    image_url: httpsUrlOrNull(j.logo),
+    excerpt: "Listed on PhilJobNet, the Philippine government job portal."
+  }));
 }
 
 /** All source adapters for the circular cron. Add more here (JSON-safe only;

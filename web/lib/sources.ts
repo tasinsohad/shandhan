@@ -1318,46 +1318,65 @@ async function fetchJobStreet(query: string, signal?: AbortSignal): Promise<Job[
   return [...first, ...second].map(mapJobStreet).slice(0, 1000);
 }
 
-/* ---------------- PhilJobNet (Philippine government job portal, via proxy) ---------------- */
-async function fetchPhilJobNet(query: string, signal?: AbortSignal): Promise<Job[]> {
+/* ---------------- PhilJobNet (Philippine government job portal, server route) ---------------- */
+// PhilJobNet is an ASP.NET site with ViewState pagination that needs POST
+// requests — handled server-side by /api/philjobnet. Pass 1 fetches one page;
+// pass 2 goes deeper.
+type PhilJobNetRaw = {
+  slug: string; title: string; company: string; location: string;
+  salary: string; info: string[]; logo: string;
+};
+
+function titleCase(s: string): string {
+  return s.replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase());
+}
+
+function mapPhilJobNet(j: PhilJobNetRaw): Job {
+  const id = j.slug.split("-").pop() || j.slug;
+  const extras = j.info.filter((s) => s && !/not specified/i.test(s));
+  const text = `${j.title} ${j.company} ${j.location} ${extras.join(" ")}`;
+  // Extract date from info like "Posted 10/17/2026"
+  const dateInfo = j.info.find((s) => /^Posted\s/i.test(s));
+  const dateStr = dateInfo?.replace(/^Posted\s+/i, "");
+  let ts = 0;
+  if (dateStr) {
+    const parts = dateStr.split("/");
+    if (parts.length === 3) ts = toTs(`${parts[2]}-${parts[0].padStart(2, "0")}-${parts[1].padStart(2, "0")}`);
+  }
+  return {
+    id: `philjobnet-${id}`,
+    title: titleCase(j.title),
+    company: titleCase(j.company),
+    location: titleCase(j.location),
+    region: "Philippines",
+    category: detectCategory(text),
+    tech_tags: detectTechTags(text).slice(0, 8),
+    salary: j.salary && !/not specified/i.test(j.salary) ? j.salary : "Not disclosed",
+    posted: dateStr ? timeAgo(dateStr.replace(/(\d+)\/(\d+)\/(\d+)/, "$3-$1-$2")) : "Recent",
+    ts,
+    workMode: "Onsite",
+    source: "PhilJobNet",
+    apply_link: `https://philjobnet.gov.ph/job-vacancies/job/${j.slug}`,
+    logo: j.logo && j.logo.startsWith("https://") ? j.logo : undefined,
+    snippet: [`Listed on PhilJobNet, the Philippine government job portal`, ...extras.filter((s) => !/^Posted\s/i.test(s))].join(". ")
+  } as Job;
+}
+
+async function fetchPhilJobNetPage(query: string, pages: number, signal?: AbortSignal): Promise<PhilJobNetRaw[]> {
   const q = query.trim();
-  const url = q ? `https://philjobnet.gov.ph/job-vacancies/0/${encodeURIComponent(q)}/0` : "https://philjobnet.gov.ph/job-vacancies/";
-  const res = await fetch(proxied(url), { cache: "no-store", signal });
+  const url = `/api/philjobnet?pages=${pages}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+  const res = await fetch(url, { cache: "no-store", signal });
   if (!res.ok) throw new Error(`PhilJobNet: HTTP ${res.status}`);
-  const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-  const txt = (el: Element | null) => (el?.textContent || "").replace(/\s+/g, " ").trim();
-  const out: Job[] = [];
-  doc.querySelectorAll('a[href^="/job-vacancies/job/"]').forEach((a) => {
-    const href = a.getAttribute("href") || "";
-    const id = href.split("-").pop() || href;
-    const title = txt(a.querySelector(".jobtitle"));
-    if (!title) return;
-    const company = txt(a.querySelector(".companytitle")) || "Unknown";
-    const info = Array.from(a.querySelectorAll(".jobinfo .col-sm-12")).map((d) => txt(d));
-    const loc = info[0] || "Philippines";
-    const pay = txt(a.querySelector(".salary"));
-    const extras = info.slice(1).filter((s) => s && !/not specified/i.test(s));
-    const text = `${title} ${company} ${extras.join(" ")}`;
-    const img = a.querySelector("img")?.getAttribute("src") || "";
-    out.push({
-      id: `philjobnet-${id}`,
-      title: title.replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase()),
-      company: company.replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase()),
-      location: loc.replace(/\b([A-Z])([A-Z]+)\b/g, (_, f: string, r: string) => f + r.toLowerCase()),
-      region: "Philippines",
-      category: detectCategory(text),
-      tech_tags: detectTechTags(text).slice(0, 8),
-      salary: pay && !/not specified/i.test(pay) ? pay : "Not disclosed",
-      posted: "Recent",
-      ts: 0,
-      workMode: "Onsite",
-      source: "PhilJobNet",
-      apply_link: `https://philjobnet.gov.ph${href}`,
-      logo: img.startsWith("https://") ? img.split("?")[0] : undefined,
-      snippet: [`Listed on PhilJobNet, the Philippine government job portal`, ...extras].join(". ")
-    } as Job);
-  });
-  return out;
+  const data = await res.json();
+  return (data?.jobs ?? []) as PhilJobNetRaw[];
+}
+
+let philJobNetMore = false;
+async function fetchPhilJobNet(query: string, signal?: AbortSignal): Promise<Job[]> {
+  // Pass 1: grab first 5 pages (50 jobs) for quick results
+  const raw = await fetchPhilJobNetPage(query, 5, signal);
+  philJobNetMore = raw.length >= 50;
+  return raw.map(mapPhilJobNet);
 }
 
 /* ---------------- Progressive runner ---------------- */
@@ -1544,7 +1563,19 @@ export async function searchJobsProgressive(
     }
   }
 
-  // 2e. Himalayas: follow cursor pages
+  // 2e. PhilJobNet: dig deeper (the government portal has 4,000+ vacancies)
+  if (uses("PhilJobNet") && philJobNetMore && !signal?.aborted && collected.length < MAX_JOBS) {
+    try {
+      // Fetch up to 40 more pages (400 jobs) in the background
+      const raw = await fetchPhilJobNetPage(query, 45, signal);
+      // raw already includes the first 5 pages; filter to only the new ones
+      const seenPJN = new Set(collected.filter((j) => j.source === "PhilJobNet").map((j) => j.id));
+      const fresh = raw.map(mapPhilJobNet).filter((j) => !seenPJN.has(j.id));
+      if (fresh.length > 0) { collected.push(...fresh); bump("PhilJobNet", fresh.length); emit(false, true); }
+    } catch { /* PhilJobNet deep pagination failed, keep the initial results */ }
+  }
+
+  // 2f. Himalayas: follow cursor pages
   let hcursor = uses("Himalayas") ? himalayasCursor : null;
   for (let page = 0; page < 40 && hcursor && !signal?.aborted && collected.length < MAX_JOBS; page++) {
     try {
